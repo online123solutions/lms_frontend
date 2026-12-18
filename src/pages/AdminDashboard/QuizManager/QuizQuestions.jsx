@@ -62,7 +62,7 @@ export default function QuizQuestions({ quiz, onBack, onEditQuiz, onChanged }) {
           <div className="qm-subtitle">{quiz.topic}</div>
           <div className="qm-meta">
             <QuizStatus quiz={quiz} />
-            <span className="qm-chip neutral">{quiz.department}</span>
+            <span className="qm-chip neutral">{(quiz.departments?.length ? quiz.departments : [quiz.department]).join(", ")}</span>
             <span className="qm-chip neutral">{quiz.time} min</span>
             <span className="qm-chip neutral">Pass {quiz.passing_score_percentage}%</span>
             <span className="qm-chip neutral">{questions.length} question{questions.length === 1 ? "" : "s"}</span>

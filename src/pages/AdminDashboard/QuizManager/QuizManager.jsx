@@ -140,7 +140,7 @@ export default function QuizManager() {
                         <div className="qm-qname">{q.quiz_name}</div>
                         <div className="qm-muted">{q.topic} · {typeLabel(q.quiz_type)} · {q.time} min · pass {q.passing_score_percentage}%</div>
                       </td>
-                      <td data-label="Department">{q.department}</td>
+                      <td data-label="Department">{(q.departments?.length ? q.departments : [q.department]).join(", ")}</td>
                       <td data-label="Questions">{q.question_count}</td>
                       <td data-label="Open window" className="qm-muted">{fmt(q.start_date)} → {fmt(q.end_date)}</td>
                       <td data-label="Status"><QuizStatus quiz={q} /></td>

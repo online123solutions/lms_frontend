@@ -14,7 +14,7 @@ export default function QuizFormModal({ quiz, options, onClose, onSaved }) {
   const [form, setForm] = useState(() => ({
     quiz_name: quiz?.quiz_name || "",
     topic: quiz?.topic || "",
-    department: quiz?.department || options.departments[0]?.value || "",
+    departments: quiz?.departments?.length ? quiz.departments : quiz?.department ? [quiz.department] : [],
     quiz_type: quiz?.quiz_type || "daily-quiz",
     time: quiz?.time ?? 10,
     passing_score_percentage: quiz?.passing_score_percentage ?? 60,
@@ -25,11 +25,17 @@ export default function QuizFormModal({ quiz, options, onClose, onSaved }) {
   const [error, setError] = useState("");
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const setDepartments = (departments) => setForm((f) => ({ ...f, departments }));
+  const toggleDepartment = (value) =>
+    setDepartments(
+      form.departments.includes(value) ? form.departments.filter((d) => d !== value) : [...form.departments, value]
+    );
 
   const submit = async (e) => {
     e?.preventDefault();
     setError("");
     if (!form.quiz_name.trim() || !form.topic.trim()) return setError("Enter a quiz name and topic.");
+    if (!form.departments.length) return setError("Choose at least one department.");
     if (!form.start_date || !form.end_date) return setError("Set when the quiz opens and closes.");
     setSaving(true);
     const payload = {
@@ -68,14 +74,25 @@ export default function QuizFormModal({ quiz, options, onClose, onSaved }) {
           <label>Topic</label>
           <input className="qm-input" value={form.topic} onChange={set("topic")} maxLength={150} placeholder="Shown to learners on the quiz card" />
         </div>
-        <div className="qm-field">
-          <label>Department</label>
-          <select className="qm-select" value={form.department} onChange={set("department")}>
-            {options.departments.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-          </select>
-          <div className="qm-hint">Only learners in this department see the quiz.</div>
+        <div className="qm-field full">
+          <label>
+            Departments
+            <span className="qm-dept-actions">
+              <button type="button" className="qm-link" onClick={() => setDepartments(options.departments.map((d) => d.value))}>Select all</button>
+              <button type="button" className="qm-link" onClick={() => setDepartments([])}>Clear</button>
+            </span>
+          </label>
+          <div className="qm-dept-grid">
+            {options.departments.map((d) => (
+              <label key={d.value} className="qm-dept-option">
+                <input type="checkbox" checked={form.departments.includes(d.value)} onChange={() => toggleDepartment(d.value)} />
+                {d.label}
+              </label>
+            ))}
+          </div>
+          <div className="qm-hint">Only learners in the selected departments see the quiz ({form.departments.length} selected).</div>
         </div>
-        <div className="qm-field">
+        <div className="qm-field full">
           <label>Quiz type</label>
           <select className="qm-select" value={form.quiz_type} onChange={set("quiz_type")}>
             {options.quiz_types.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
