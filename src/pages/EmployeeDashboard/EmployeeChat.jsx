@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getQueries, createQuery, respondToQuery } from "../../api/employeeAPIservice";
 import "../../utils/css/Trainee CSS/chat.css"; // Updated to remove space in folder name
+import { ArrowLeft, Construction, MessageSquarePlus, MessagesSquare, Plus, Send, ShieldAlert, Star } from "lucide-react";
+import { PageHeader, Panel, Badge, Button as UiButton, Skeleton, fieldClass } from "../../components/ui";
+import { SearchField } from "../../components/ui/DataTable";
+import { SectionHub, ChatFrame, ListScroll, QueryListItem, PaneMessage, ThreadHeader, MessageArea, Bubble, Composer, Field, Notice, textareaClass } from "../../components/chat/ChatParts";
 
 const DEPARTMENTS = ["IT", "Development", "HR", "Operations", "Sales", "Marketing", "Finance", "Support"];
 const CATEGORIES = ["general", "training", "assessment", "technical"];
@@ -73,7 +77,6 @@ export default function EmployeeChat() {
     return "Trainer";
   };
 
-  const bubbleClass = (who) => (who === "Trainer" ? "trainer" : "employee");
 
   const handleNewQuery = async () => {
     const text = newQueryText.trim();
@@ -169,250 +172,217 @@ export default function EmployeeChat() {
   };
 
   return (
-    <div className="qc-root">
-      <div className="qc-shell">
-        {/* Top bar */}
-        <div className="qc-topbar">
-          <div className="qc-top-left">
-            <h2>Employee Queries</h2>
-            {error && <div className="error-message">{error}</div>}
-            {submitSuccess && <div className="success-message">Feedback submitted successfully!</div>}
-            {selectedQuery && activeSection === "raise" && (
-              <div className="qc-chips">
-                {selectedQuery.category && <span className="chip">{selectedQuery.category}</span>}
-                {selectedQuery.department && <span className="chip chip-outline">{selectedQuery.department}</span>}
-                {selectedQuery.created_at && (
-                  <span className="chip chip-light">Opened {timeAgo(selectedQuery.created_at)}</span>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="qc-top-actions">
-            {activeSection === "raise" && (
-              <>
-                <button
-                  className="btn-back"
-                  onClick={() => {
-                    setActiveSection(null);
-                    setSelectedQuery(null);
-                    setFilter("");
-                    setError(null);
-                  }}
-                >
-                  ← Back
-                </button>
-                <button
-                  className="btn-outline"
-                  onClick={() => setSelectedQuery(null)}
-                >
-                  + New Query
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+    <div className="ui-scope">
+      {/* Top bar */}
+      <PageHeader
+        title="Employee Queries"
+        description={activeSection === null ? "Select an Option" : undefined}
+        actions={
+          activeSection === "raise" && (
+            <>
+              <UiButton
+                onClick={() => {
+                  setActiveSection(null);
+                  setSelectedQuery(null);
+                  setFilter("");
+                  setError(null);
+                }}
+              >
+                <ArrowLeft size={15} aria-hidden="true" /> Back
+              </UiButton>
+              <UiButton variant="primary" onClick={() => setSelectedQuery(null)}>
+                <Plus size={15} aria-hidden="true" /> New Query
+              </UiButton>
+            </>
+          )
+        }
+      />
+      {error && <Notice>{error}</Notice>}
+      {submitSuccess && <Notice tone="success">Feedback submitted successfully!</Notice>}
 
-        {activeSection === null ? (
-          <div className="query-options">
-            <h3>Select an Option</h3>
-            <div className="options-row">
-              <button className="btn-option" onClick={() => setActiveSection("feedback")}>
-                Feedback
-              </button>
-              <button className="btn-option" onClick={() => setActiveSection("raise")}>
-                Raise Queries
-              </button>
-              <button className="btn-option" onClick={() => setActiveSection("concern")}>
-                Feedback/Concern
-              </button>
-            </div>
-          </div>
-        ) : activeSection === "raise" ? (
-          <div className="query-chat-container">
-            {/* List */}
-            <aside className="query-list">
-              <div className="list-search">
-                <input
+      {activeSection === null ? (
+        <SectionHub
+          onSelect={setActiveSection}
+          options={[
+            { key: "feedback", label: "Feedback", description: "Rate your trainer.", icon: Star },
+            { key: "raise", label: "Raise Queries", description: "Ask your trainer a question.", icon: MessagesSquare },
+            { key: "concern", label: "Feedback/Concern", description: "Raise a concern.", icon: ShieldAlert },
+          ]}
+        />
+      ) : activeSection === "raise" ? (
+        <ChatFrame
+          list={
+            <>
+              {/* List */}
+              <div className="ui:border-b ui:border-line ui:p-3">
+                <SearchField
+                  id="ec-search"
+                  label="Search queries"
+                  className="ui:sm:w-full"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="Search queries..."
                 />
               </div>
-
-              {isLoading ? (
-                <div className="loading-state">Loading queries...</div>
-              ) : filtered.length === 0 ? (
-                <div className="empty-state">
-                  <div className="empty-emoji">📝</div>
-                  <div>No queries found</div>
-                  <button className="btn-outline" onClick={() => setSelectedQuery(null)}>Create one</button>
-                </div>
-              ) : (
-                <ul className="list-items">
-                  {filtered.map((q) => (
-                    <li
-                      key={q.id}
-                      className={`chat-list-item ${selectedQuery?.id === q.id ? "active" : ""}`}
-                      onClick={() => setSelectedQuery(q)}
-                    >
-                      <div className="item-title">Query #{q.id}</div>
-                      <div className="item-sub">{q.question || "No question"}</div>
-                      <div className="item-meta">
-                        <span className="meta-left">{q.category || "general"}</span>
-                        <span className="meta-right">{timeAgo(q.created_at)}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </aside>
-
-            {/* Chat / New Query */}
-            <main className="chat-main">
-              {!selectedQuery ? (
-                <div className="new-query-form card">
-                  <div className="form-grid">
-                    <div className="form-group">
-                      <label>Department</label>
-                      <select value={newDepartment} onChange={(e) => setNewDepartment(e.target.value)}>
-                        <option value="">-- Select department --</option>
-                        {DEPARTMENTS.map((d) => (
-                          <option key={d} value={d}>{d}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="form-group">
-                      <label>Category</label>
-                      <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
-                        {CATEGORIES.map((c) => (
-                          <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>
-                        ))}
-                      </select>
-                    </div>
+              <ListScroll>
+                {isLoading ? (
+                  <div className="ui:flex ui:flex-col ui:gap-2 ui:p-3" role="status" aria-label="Loading queries...">
+                    <Skeleton className="ui:h-16" />
+                    <Skeleton className="ui:h-16" />
+                    <Skeleton className="ui:h-16" />
                   </div>
-
-                  <label className="form-label">Write your query</label>
-                  <textarea
-                    value={newQueryText}
-                    onChange={(e) => setNewQueryText(e.target.value)}
-                    placeholder="Type your question for the trainer…"
-                  />
-
-                  <div className="actions">
-                    <button className="btn-primary" onClick={handleNewQuery}>Send</button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="thread-header">
-                    <div className="thread-title">
-                      {selectedQuery.question?.slice(0, 120) || `Query #${selectedQuery.id}`}
-                    </div>
-                    <div className="thread-sub">
-                      {selectedQuery.raised_by === currentUsername ? "You" : selectedQuery.raised_by} •{" "}
-                      {new Date(selectedQuery.created_at).toLocaleString()}
-                    </div>
-                  </div>
-
-                  <div className="message-area">
-                    <div className={`bubble-row left`}>
-                      <div className="avatar">{(selectedQuery.raised_by || "U").slice(0, 1).toUpperCase()}</div>
-                      <div className={`bubble trainee`}>
-                        <div className="bubble-text">{selectedQuery.question}</div>
-                        <div className="bubble-meta">
-                          {selectedQuery.raised_by === currentUsername ? "You" : selectedQuery.raised_by} ·{" "}
-                          {timeAgo(selectedQuery.created_at)}
-                        </div>
-                      </div>
-                    </div>
-
-                    {selectedQuery.responses?.map((r, idx) => {
-                      const who = whoForResponse(r, selectedQuery);
-                      const side = who === "Trainer" ? "right" : "left";
-                      const name = who === "You" ? currentUsername : who;
-                      const initials = (r.responder_username || name || "U").slice(0, 1).toUpperCase();
-                      return (
-                        <div key={r.id || r.responded_at || idx} className={`bubble-row ${side}`}>
-                          <div className="avatar">{initials}</div>
-                          <div className={`bubble ${bubbleClass(who)}`}>
-                            <div className="bubble-text">{r.response}</div>
-                            <div className="bubble-meta">
-                              {name} · {timeAgo(r.responded_at)}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    <div ref={listEndRef} />
-                  </div>
-
-                  <div className="reply-box sticky">
-                    <input
-                      value={replyText}
-                      onChange={(e) => setReplyText(e.target.value)}
-                      onKeyDown={onReplyKeyDown}
-                      placeholder="Type your reply and press Enter…"
-                    />
-                    <button className="btn-primary" onClick={handleReply}>Send</button>
-                  </div>
-                </>
-              )}
-            </main>
-          </div>
-        ) : activeSection === "feedback" ? (
-          <div className="feedback-section card">
-            <h3>Provide Feedback for Trainer</h3>
-            <div className="feedback-form">
-              <div className="form-group">
-                <label>Communication (1-5)</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="5"
-                  value={feedback.communication}
-                  onChange={(e) => handleFeedbackChange("communication", Math.max(1, Math.min(5, e.target.value)))}
-                  placeholder="Rate 1-5"
-                />
+                ) : filtered.length === 0 ? (
+                  <PaneMessage icon={MessageSquarePlus} title="No queries found">
+                    <UiButton size="sm" onClick={() => setSelectedQuery(null)}>Create one</UiButton>
+                  </PaneMessage>
+                ) : (
+                  <ul aria-label="Your queries">
+                    {filtered.map((q) => (
+                      <QueryListItem
+                        key={q.id}
+                        active={selectedQuery?.id === q.id}
+                        onClick={() => setSelectedQuery(q)}
+                        title={`Query #${q.id}`}
+                        sub={q.question || "No question"}
+                        metaLeft={q.category || "general"}
+                        metaRight={timeAgo(q.created_at)}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </ListScroll>
+            </>
+          }
+        >
+          {/* Chat / New Query */}
+          {!selectedQuery ? (
+            <div className="ui:flex ui:flex-1 ui:flex-col ui:gap-4 ui:overflow-y-auto ui:p-5">
+              <h3 className="ui:text-[15px] ui:font-semibold ui:text-fg">New query</h3>
+              <div className="ui:grid ui:gap-4 ui:sm:grid-cols-2">
+                <Field id="ec-dept" label="Department">
+                  <select id="ec-dept" className={fieldClass} value={newDepartment} onChange={(e) => setNewDepartment(e.target.value)}>
+                    <option value="">-- Select department --</option>
+                    {DEPARTMENTS.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field id="ec-category" label="Category">
+                  <select id="ec-category" className={fieldClass} value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>
+                    ))}
+                  </select>
+                </Field>
               </div>
-              <div className="form-group">
-                <label>Subject Knowledge (1-5)</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="5"
-                  value={feedback.subjectKnowledge}
-                  onChange={(e) => handleFeedbackChange("subjectKnowledge", Math.max(1, Math.min(5, e.target.value)))}
-                  placeholder="Rate 1-5"
+
+              <Field id="ec-query" label="Write your query">
+                <textarea
+                  id="ec-query"
+                  className={textareaClass}
+                  value={newQueryText}
+                  onChange={(e) => setNewQueryText(e.target.value)}
+                  placeholder="Type your question for the trainer…"
                 />
-              </div>
-              <div className="form-group">
-                <label>Mentorship (1-5)</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="5"
-                  value={feedback.mentorship}
-                  onChange={(e) => handleFeedbackChange("mentorship", Math.max(1, Math.min(5, e.target.value)))}
-                  placeholder="Rate 1-5"
-                />
-              </div>
-              <div className="actions">
-                <button className="btn-primary" onClick={handleSubmitFeedback} disabled={Object.values(feedback).some(val => val < 1 || val > 5)}>
-                  Submit Feedback
-                </button>
-                <button className="btn-back" onClick={() => setActiveSection(null)}>Back to Options</button>
+              </Field>
+
+              <div>
+                <UiButton variant="primary" onClick={handleNewQuery}>
+                  <Send size={15} aria-hidden="true" /> Send
+                </UiButton>
               </div>
             </div>
+          ) : (
+            <>
+              <ThreadHeader
+                title={selectedQuery.question?.slice(0, 120) || `Query #${selectedQuery.id}`}
+                sub={`${selectedQuery.raised_by === currentUsername ? "You" : selectedQuery.raised_by} • ${new Date(selectedQuery.created_at).toLocaleString()}`}
+              >
+                <div className="ui:flex ui:flex-wrap ui:gap-1.5">
+                  {selectedQuery.category && <Badge tone="primary">{selectedQuery.category}</Badge>}
+                  {selectedQuery.department && <Badge>{selectedQuery.department}</Badge>}
+                  {selectedQuery.created_at && <Badge>Opened {timeAgo(selectedQuery.created_at)}</Badge>}
+                </div>
+              </ThreadHeader>
+
+              <MessageArea>
+                <Bubble
+                  initials={(selectedQuery.raised_by || "U").slice(0, 1).toUpperCase()}
+                  name={selectedQuery.raised_by}
+                  meta={`${selectedQuery.raised_by === currentUsername ? "You" : selectedQuery.raised_by} · ${timeAgo(selectedQuery.created_at)}`}
+                >
+                  {selectedQuery.question}
+                </Bubble>
+
+                {selectedQuery.responses?.map((r, idx) => {
+                  const who = whoForResponse(r, selectedQuery);
+                  const side = who === "Trainer" ? "right" : "left";
+                  const name = who === "You" ? currentUsername : who;
+                  const initials = (r.responder_username || name || "U").slice(0, 1).toUpperCase();
+                  return (
+                    <Bubble
+                      key={r.id || r.responded_at || idx}
+                      mine={side === "right"}
+                      initials={initials}
+                      name={name}
+                      meta={`${name} · ${timeAgo(r.responded_at)}`}
+                    >
+                      {r.response}
+                    </Bubble>
+                  );
+                })}
+                <div ref={listEndRef} />
+              </MessageArea>
+
+              <Composer
+                id="ec-reply"
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                onKeyDown={onReplyKeyDown}
+                onSend={handleReply}
+                placeholder="Type your reply and press Enter…"
+              />
+            </>
+          )}
+        </ChatFrame>
+      ) : activeSection === "feedback" ? (
+        <Panel title="Provide Feedback for Trainer" className="ui:max-w-2xl">
+          <div className="ui:flex ui:flex-col ui:gap-4 ui:p-5">
+            <div className="ui:grid ui:gap-4 ui:sm:grid-cols-3">
+              {[
+                ["communication", "Communication (1-5)"],
+                ["subjectKnowledge", "Subject Knowledge (1-5)"],
+                ["mentorship", "Mentorship (1-5)"],
+              ].map(([key, label]) => (
+                <Field key={key} id={`efb-${key}`} label={label}>
+                  <input
+                    id={`efb-${key}`}
+                    type="number"
+                    min="1"
+                    max="5"
+                    className={fieldClass}
+                    value={feedback[key]}
+                    onChange={(e) => handleFeedbackChange(key, Math.max(1, Math.min(5, e.target.value)))}
+                    placeholder="Rate 1-5"
+                  />
+                </Field>
+              ))}
+            </div>
+            <div className="ui:flex ui:gap-2">
+              <UiButton variant="primary" onClick={handleSubmitFeedback} disabled={Object.values(feedback).some(val => val < 1 || val > 5)}>
+                Submit Feedback
+              </UiButton>
+              <UiButton variant="ghost" onClick={() => setActiveSection(null)}>Back to Options</UiButton>
+            </div>
           </div>
-        ) : (
-          <div className="selected-section">
-            <h3>{activeSection === "concern" ? "Feedback/Concern" : "Feedback/Concern"} Section</h3>
-            <p>This section is under development. Coming soon!</p>
-            <button className="btn-back" onClick={() => setActiveSection(null)}>Back to Options</button>
-          </div>
-        )}
-      </div>
+        </Panel>
+      ) : (
+        <Panel title={`${activeSection === "concern" ? "Feedback/Concern" : "Feedback/Concern"} Section`} className="ui:max-w-2xl">
+          <PaneMessage icon={Construction} title="This section is under development. Coming soon!">
+            <UiButton size="sm" onClick={() => setActiveSection(null)}>Back to Options</UiButton>
+          </PaneMessage>
+        </Panel>
+      )}
     </div>
   );
 }

@@ -1,9 +1,15 @@
 // src/components/TrainingReport.jsx
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Modal, Button, Form } from "react-bootstrap";
+import { Modal, Button } from "react-bootstrap";
 import { trainingService, getDetailedTrainingReport } from "../../api/adminAPIservice"; 
 import "../../utils/css/Trainer CSS/TrainingReport.css";
+import { UserRound, BookOpen } from "lucide-react";
+import { PageHeader, Panel, Badge, Button as UiButton, Skeleton, InlineError } from "../../components/ui";
+import { TableToolbar, FilterSelect, DataTable, EmptyRow, TableLoading, tdClass } from "../../components/ui/DataTable";
+import { NotifyPager } from "../../components/notify/NotifyParts";
+
+const tdMid = tdClass.replace("ui:align-top", "ui:align-middle");
 
 const TrainingReport = () => {
   const navigate = useNavigate();
@@ -16,23 +22,27 @@ const TrainingReport = () => {
   const [detailsError, setDetailsError] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [departmentFilter, setDepartmentFilter] = useState("");
+  const [departments, setDepartments] = useState([]);
+  const [page, setPage] = useState(1);
+  const [count, setCount] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
   const token = localStorage.getItem("authToken");
 
-  // Filter report data based on department
-  const filteredReportData = useMemo(() => {
-    if (!departmentFilter) return reportData;
-    return reportData.filter(item => item.department === departmentFilter);
-  }, [reportData, departmentFilter]);
-
+  // Paginated + filtered on the server
   useEffect(() => {
+    let stale = false; // ignore responses that arrive after the filters/page changed again
     const fetchReport = async () => {
       try {
         if (!token) {
           navigate("/login");
           return;
         }
-        const data = await trainingService();
-        setReportData(data);
+        const data = await trainingService({ page, department: departmentFilter || undefined });
+        if (stale) return;
+        setReportData(data.results || []);
+        setCount(data.count || 0);
+        setHasNext(Boolean(data.next));
+        setDepartments(data.departments || []);
       } catch (err) {
         setError("Failed to fetch training report. Please try again or contact an admin.");
         console.error(err);
@@ -42,7 +52,8 @@ const TrainingReport = () => {
     };
 
     fetchReport();
-  }, [navigate, token]);
+    return () => { stale = true; };
+  }, [navigate, token, page, departmentFilter]);
 
   // Fetch user details when a user is selected
   useEffect(() => {
@@ -77,183 +88,143 @@ const TrainingReport = () => {
     setDetailsError(null);
   };
 
-  if (loading) return <div className="loader">Loading...</div>;
-  if (error) return <div className="error">{error}</div>;
+  if (loading) return <div className="ui-scope"><PageHeader title="Training Report" /><Panel><TableLoading /></Panel></div>;
+  if (error) return <div className="ui-scope"><PageHeader title="Training Report" /><InlineError>{error}</InlineError></div>;
 
   return (
     <>
-    <div className="admin-training-report">
-      <div className="d-flex justify-content-between align-items-center mb-4 header">
-        <h2 className="fw-bold text-white m-0">
-          <i className="bi bi-file-earmark-bar-graph" style={{ color: "#FFFFFF" }}></i>
-          {" "}
-          Training Report
-        </h2>
-      </div>
-      <div className="report-content">
-        {filteredReportData.length === 0 ? (
-          <p className="no-data">
-            {departmentFilter ? `No data available for department: ${departmentFilter}` : 'No data available.'}
-          </p>
-        ) : (
-          <div className="table-wrapper table-responsive">
-            <table className="report-table bordered table-hover">
-              <thead>
-                <tr>
-                  <th>User ID</th>
-                  <th>Username</th>
-                  <th>Name</th>
-                  <th>Role</th>
-                  <th>Employee ID</th>
-                  <th>
-                    <Form.Select
-                      value={departmentFilter}
-                      onChange={(e) => setDepartmentFilter(e.target.value)}
-                      className="form-select form-select-sm"
-                      style={{ fontSize: '0.875rem', padding: '0.25rem 0.5rem' }}
-                    >
-                      <option value="">All Departments</option>
-                      {[...new Set(reportData.map(item => item.department).filter(Boolean))].map(dept => (
-                        <option key={dept} value={dept}>{dept}</option>
-                      ))}
-                    </Form.Select>
-                  </th>
-                  <th>Designation</th>
-                  <th>Trainer Name</th>
-                  <th>Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredReportData.map((user, idx) => (
-                  <tr key={idx}>
-                    <td>{user.user_id}</td>
-                    <td>{user.username}</td>
-                    <td>{user.name || "N/A"}</td>
-                    <td>{user.role}</td>
-                    <td>{user.employee_id || "N/A"}</td>
-                    <td>{user.department || "N/A"}</td>
-                    <td>{user.designation || "N/A"}</td>
-                    <td>{user.trainer_name || "N/A"}</td>
-                    <td>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => handleViewDetails(user)}
-                      >
-                        View Details
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+    <div className="ui-scope">
+      <PageHeader title="Training Report" description="Lesson completion for every learner. Open a row for the full history." />
+
+      <Panel>
+        <TableToolbar count={count}>
+          <FilterSelect id="training-department" label="Department" value={departmentFilter} onChange={(e) => { setDepartmentFilter(e.target.value); setPage(1); }}>
+            <option value="">All Departments</option>
+            {departments.map(dept => (
+              <option key={dept} value={dept}>{dept}</option>
+            ))}
+          </FilterSelect>
+        </TableToolbar>
+
+        <DataTable label="Training report" minWidth={980} headers={["User ID", "Username", "Name", "Role", "Employee ID", "Department", "Designation", "Trainer Name", "Details"]}>
+          {reportData.length === 0 ? (
+            <EmptyRow colSpan={9}>
+              {departmentFilter ? `No data available for department: ${departmentFilter}` : 'No data available.'}
+            </EmptyRow>
+          ) : (
+            reportData.map((user, idx) => (
+              <tr key={idx}>
+                <td className={`${tdMid} ui-num ui:text-muted`}>{user.user_id}</td>
+                <td className={tdMid}>{user.username}</td>
+                <td className={`${tdMid} ui:font-medium`}>{user.name || "N/A"}</td>
+                <td className={tdMid}>{user.role ? <Badge tone="neutral" className="ui:capitalize">{user.role}</Badge> : user.role}</td>
+                <td className={`${tdMid} ui-num`}>{user.employee_id || "N/A"}</td>
+                <td className={tdMid}>{user.department || "N/A"}</td>
+                <td className={tdMid}>{user.designation || "N/A"}</td>
+                <td className={tdMid}>{user.trainer_name || "N/A"}</td>
+                <td className={tdMid}>
+                  <UiButton size="sm" onClick={() => handleViewDetails(user)} disabled={detailsLoading && selectedUser === user}>
+                    {detailsLoading && selectedUser === user ? "Loading..." : "View Details"}
+                  </UiButton>
+                </td>
+              </tr>
+            ))
+          )}
+        </DataTable>
+        {count > 0 && (
+          <NotifyPager
+            shown={reportData.length}
+            count={count}
+            page={page}
+            canPrev={page > 1}
+            canNext={hasNext}
+            onPrev={() => setPage((p) => p - 1)}
+            onNext={() => setPage((p) => p + 1)}
+          />
         )}
-      </div>
+      </Panel>
+      {detailsError && !showModal && <div className="ui:mt-3"><InlineError>{detailsError}</InlineError></div>}
+    </div>
 
       {/* User Details Modal */}
-      <Modal 
-        show={showModal} 
+      <Modal
+        show={showModal}
         onHide={handleCloseModal}
         size="lg"
         centered
-        className="user-details-modal"
+        className="user-details-modal ui-modal"
       >
         <Modal.Header closeButton>
           <Modal.Title>
-            <i className="bi bi-file-earmark-bar-graph me-2"></i>
             Detailed Training Report - {selectedUser?.name}
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          {detailsLoading && (
-            <div className="text-center py-4">
-              <div className="spinner-border text-primary" role="status">
-                <span className="visually-hidden">Loading...</span>
+          <div className="ui-scope">
+            {detailsLoading && (
+              <div className="ui:flex ui:flex-col ui:gap-2 ui:py-4" role="status">
+                <Skeleton className="ui:h-5 ui:w-1/3" />
+                <Skeleton className="ui:h-24" />
+                <p className="ui:text-center ui:text-[13px] ui:text-muted">Loading user details...</p>
               </div>
-              <p className="mt-2">Loading user details...</p>
-            </div>
-          )}
-          
-          {detailsError && (
-            <div className="alert alert-danger" role="alert">
-              <i className="bi bi-exclamation-triangle me-2"></i>
-              {detailsError}
-            </div>
-          )}
-          
-          {userDetails && !detailsLoading && (
-            <div className="user-details-content">
-              {/* User Information */}
-              <div className="user-info-section mb-4">
-                <h5 className="mb-3">
-                  <i className="bi bi-person-circle me-2"></i>
-                  User Information
-                </h5>
-                <div className="row">
-                  <div className="col-md-6">
-                    <p><strong>User ID:</strong> {userDetails.user_id}</p>
-                    <p><strong>Name:</strong> {userDetails.name}</p>
-                    <p><strong>Username:</strong> {userDetails.username}</p>
-                    <p><strong>Role:</strong> {userDetails.role}</p>
-                  </div>
-                  <div className="col-md-6">
-                    <p><strong>Employee ID:</strong> {userDetails.employee_id || "N/A"}</p>
-                    <p><strong>Department:</strong> {userDetails.department || "N/A"}</p>
-                    <p><strong>Trainer:</strong> {userDetails.trainer_name || "N/A"}</p>
-                  </div>
-                </div>
-              </div>
+            )}
 
-              {/* Lessons Table */}
-              <div className="lessons-section">
-                <h5 className="mb-3">
-                  <i className="bi bi-book me-2"></i>
-                  Training Progress
-                </h5>
-                {userDetails.completed_lessons && userDetails.completed_lessons.length > 0 ? (
-                  <div className="table-responsive">
-                    <table className="table table-bordered table-hover">
-                      <thead className="table-light">
-                        <tr>
-                          <th>Lesson Title</th>
-                          <th>Status</th>
-                          <th>Completed At</th>
-                        </tr>
-                      </thead>
-                      <tbody>
+            {detailsError && <InlineError>{detailsError}</InlineError>}
+
+            {userDetails && !detailsLoading && (
+              <div className="ui:flex ui:flex-col ui:gap-5">
+                <section>
+                  <h3 className="ui:mb-2 ui:flex ui:items-center ui:gap-2 ui:text-[14px] ui:font-semibold ui:text-fg">
+                    <UserRound size={16} aria-hidden="true" className="ui:text-muted" /> User Information
+                  </h3>
+                  <dl className="ui:grid ui:gap-x-6 ui:rounded-control ui:border ui:border-line ui:px-4 ui:text-[13.5px] ui:sm:grid-cols-2">
+                    {[
+                      ["User ID:", userDetails.user_id],
+                      ["Employee ID:", userDetails.employee_id || "N/A"],
+                      ["Name:", userDetails.name],
+                      ["Department:", userDetails.department || "N/A"],
+                      ["Username:", userDetails.username],
+                      ["Trainer:", userDetails.trainer_name || "N/A"],
+                      ["Role:", userDetails.role],
+                    ].map(([k, v]) => (
+                      <div key={k} className="ui:flex ui:justify-between ui:gap-3 ui:border-b ui:border-line ui:py-2.5 ui:last:border-b-0">
+                        <dt className="ui:text-muted">{k}</dt>
+                        <dd className={`ui:text-right ui:font-medium ui:text-fg ${k === "Role:" ? "ui:capitalize" : ""}`}>{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+
+                <section>
+                  <h3 className="ui:mb-2 ui:flex ui:items-center ui:gap-2 ui:text-[14px] ui:font-semibold ui:text-fg">
+                    <BookOpen size={16} aria-hidden="true" className="ui:text-muted" /> Training Progress
+                  </h3>
+                  {userDetails.completed_lessons && userDetails.completed_lessons.length > 0 ? (
+                    <div className="ui:overflow-hidden ui:rounded-control ui:border ui:border-line">
+                      <DataTable label="Completed lessons" minWidth={480} headers={["Lesson Title", "Status", "Completed At"]}>
                         {userDetails.completed_lessons.map((lesson, index) => (
                           <tr key={index}>
-                            <td>{lesson.lesson_title || lesson.title || "N/A"}</td>
-                            <td>
-                              <span className="badge bg-success">
-                                Completed
-                              </span>
-                            </td>
-                            <td>{lesson.completed_at || "N/A"}</td>
+                            <td className={tdMid}>{lesson.lesson_title || lesson.title || "N/A"}</td>
+                            <td className={tdMid}><Badge tone="success">Completed</Badge></td>
+                            <td className={`${tdMid} ui:text-muted`}>{lesson.completed_at || "N/A"}</td>
                           </tr>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="alert alert-info">
-                    <i className="bi bi-info-circle me-2"></i>
-                    No lessons found for this user.
-                  </div>
-                )}
+                      </DataTable>
+                    </div>
+                  ) : (
+                    <p className="ui:rounded-control ui:bg-subtle ui:px-4 ui:py-6 ui:text-center ui:text-[13.5px] ui:text-muted">No lessons found for this user.</p>
+                  )}
+                </section>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={handleCloseModal}>
-            <i className="bi bi-x-circle me-2"></i>
             Close
           </Button>
         </Modal.Footer>
       </Modal>
-    </div>
     </>
   );
 };

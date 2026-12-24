@@ -1,9 +1,13 @@
 // src/components/trainee/TraineeProgress.jsx
 import { useEffect, useState, useMemo } from "react";
-import { Form, Spinner, ProgressBar } from "react-bootstrap";
 import { getTraineeProgress } from "../../api/traineeAPIservice";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "../../utils/css/Trainer CSS/Macroplanner.css"; // reuse header + table styles
+import { BookOpen, Layers, CheckCircle2, Clock } from "lucide-react";
+import { PageHeader, Panel, ProgressBar, Skeleton, InlineError, KpiStrip, KpiCell } from "../../components/ui";
+import { TableToolbar, FilterSelect, DataTable, EmptyRow, tdClass } from "../../components/ui/DataTable";
+
+const tdMid = tdClass.replace("ui:align-top", "ui:align-middle");
 
 export default function TraineeProgress() {
   const [data, setData] = useState(null);
@@ -34,12 +38,16 @@ export default function TraineeProgress() {
 
   if (loading) {
     return (
-      <div className="text-center my-4">
-        <Spinner animation="border" />
+      <div className="ui-scope">
+        <PageHeader title="Progress" />
+        <div className="ui:flex ui:flex-col ui:gap-4" aria-label="Loading">
+          <Skeleton className="ui:h-24" />
+          <Skeleton className="ui:h-64" />
+        </div>
       </div>
     );
   }
-  if (err) return <p className="text-danger text-center">{err}</p>;
+  if (err) return <div className="ui-scope"><PageHeader title="Progress" /><InlineError>{err}</InlineError></div>;
   if (!data) return null;
 
   const totals = data.totals || {
@@ -51,114 +59,65 @@ export default function TraineeProgress() {
   };
 
   return (
-    <div className="trainee-progress">
-      {/* Header bar (same look as Planner) */}
-      <div className="d-flex justify-content-between align-items-center mb-4 header">
-        <h2 className="fw-bold text-white m-0 d-flex align-items-center gap-2">
-          <i className="bi bi-bar-chart-line"></i> Progress
-        </h2>
-        <div className="d-flex align-items-center gap-3">
-          <div className="overall-progress-header">
-            <div className="text-white small mb-1">Overall Progress</div>
-            <div className="d-flex align-items-center gap-2">
-              <ProgressBar now={totals.progress_pct} className="progress-bar-header" style={{ width: '120px', height: '8px' }} />
-              <span className="text-white fw-bold">{totals.progress_pct}%</span>
+    <div className="ui-scope">
+      <PageHeader
+        title="Progress"
+        description="Lessons completed across your subjects."
+        actions={
+          <div className="ui:w-56">
+            <div className="ui:flex ui:items-baseline ui:justify-between ui:text-[12.5px]">
+              <span className="ui:font-medium ui:text-muted">Overall Progress</span>
+              <span className="ui-num ui:text-[15px] ui:font-semibold ui:text-fg">{totals.progress_pct}%</span>
             </div>
+            <ProgressBar value={totals.progress_pct} label="Overall Progress" className="ui:mt-1.5" />
           </div>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Compact KPIs row - All 4 cards in same row using flexbox */}
-      <div className="d-flex gap-3 mb-4">
-        <div className="flex-fill">
-          <div className="p-3 bg-white rounded-3 shadow-sm h-100">
-            <div className="text-muted small">Subjects</div>
-            <div className="fs-4 fw-bold">{totals.subjects_total}</div>
-          </div>
-        </div>
-        <div className="flex-fill">
-          <div className="p-3 bg-white rounded-3 shadow-sm h-100">
-            <div className="text-muted small">Lessons</div>
-            <div className="fs-4 fw-bold">{totals.lessons_total}</div>
-          </div>
-        </div>
-        <div className="flex-fill">
-          <div className="p-3 bg-white rounded-3 shadow-sm h-100">
-            <div className="text-muted small">Completed</div>
-            <div className="fs-4 fw-bold">{totals.lessons_completed}</div>
-          </div>
-        </div>
-        <div className="flex-fill">
-          <div className="p-3 bg-white rounded-3 shadow-sm h-100">
-            <div className="text-muted small">Pending</div>
-            <div className="fs-4 fw-bold">{totals.lessons_total - totals.lessons_completed}</div>
-          </div>
-        </div>
-      </div>
+      <KpiStrip className="ui:mb-4 ui:grid-cols-2 ui:md:grid-cols-4">
+        <KpiCell icon={BookOpen} label="Subjects" value={totals.subjects_total} />
+        <KpiCell icon={Layers} label="Lessons" value={totals.lessons_total} />
+        <KpiCell icon={CheckCircle2} label="Completed" value={totals.lessons_completed} />
+        <KpiCell icon={Clock} label="Pending" value={totals.lessons_total - totals.lessons_completed} />
+      </KpiStrip>
 
-      {/* Subject-wise table (same visual language as Planner) */}
-      <div className="table-responsive">
-        <table className="table table-bordered table-hover align-middle shadow-sm macro-planner-table">
-          <thead className="table-custom">
-            <tr>
-              <th>
-                <div className="d-flex flex-column">
-                  <span>Subject</span>
-                  <Form.Select
-                    className="form-select form-select-sm mt-1"
-                    value={subjectFilter}
-                    onChange={(e) => setSubjectFilter(e.target.value)}
-                    style={{ fontSize: '0.875rem', padding: '0.25rem 0.5rem' }}
-                  >
-                    <option value="">All Subjects</option>
-                    {data.subjects.map((s) => (
-                      <option key={s.subject_id} value={s.subject_id}>
-                        {s.subject_name}
-                      </option>
-                    ))}
-                  </Form.Select>
-                </div>
-              </th>
-              <th className="text-center">Total</th>
-              <th className="text-center">Completed</th>
-              <th className="text-center">Pending</th>
-              <th style={{ width: 280 }}>Progress</th>
-              <th>Last Completed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {subjects.length ? (
-              subjects.map((s) => (
-                <tr key={s.subject_id}>
-                  <td className="fw-medium">{s.subject_name}</td>
-                  <td className="text-center">{s.total_lessons}</td>
-                  <td className="text-center">{s.completed_lessons}</td>
-                  <td className="text-center">{s.pending_lessons}</td>
-                  <td>
-                    <div className="d-flex align-items-center gap-2">
-                      <span className="small fw-semibold" style={{ width: 42, textAlign: "right" }}>
-                        {s.progress_pct}%
-                      </span>
-                      <ProgressBar now={s.progress_pct} style={{ width: 200 }} />
-                    </div>
-                  </td>
-                  <td>
-                    {s.last_completed_at
-                      ? new Date(s.last_completed_at).toLocaleString()
-                      : "-"}
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan="6" className="text-center text-muted">
-                  No progress available for the selected subject.
+      <Panel>
+        <TableToolbar count={subjects.length}>
+          <FilterSelect id="progress-subject" label="Subject" className="ui:sm:w-72" value={subjectFilter} onChange={(e) => setSubjectFilter(e.target.value)}>
+            <option value="">All Subjects</option>
+            {data.subjects.map((s) => (
+              <option key={s.subject_id} value={s.subject_id}>
+                {s.subject_name}
+              </option>
+            ))}
+          </FilterSelect>
+        </TableToolbar>
+        <DataTable label="Subject progress" minWidth={760} headers={["Subject", "Total", "Completed", "Pending", "Progress", "Last Completed"]}>
+          {subjects.length ? (
+            subjects.map((s) => (
+              <tr key={s.subject_id}>
+                <td className={`${tdMid} ui:font-medium`}>{s.subject_name}</td>
+                <td className={`${tdMid} ui-num`}>{s.total_lessons}</td>
+                <td className={`${tdMid} ui-num`}>{s.completed_lessons}</td>
+                <td className={`${tdMid} ui-num`}>{s.pending_lessons}</td>
+                <td className={`${tdMid} ui:w-[260px]`}>
+                  <div className="ui:flex ui:items-center ui:gap-3">
+                    <ProgressBar value={s.progress_pct} label={`${s.subject_name} progress`} className="ui:flex-1" />
+                    <span className="ui-num ui:w-10 ui:text-right ui:text-[12.5px] ui:font-semibold">{s.progress_pct}%</span>
+                  </div>
+                </td>
+                <td className={`${tdMid} ui:whitespace-nowrap ui:text-muted`}>
+                  {s.last_completed_at
+                    ? new Date(s.last_completed_at).toLocaleString()
+                    : "-"}
                 </td>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            ))
+          ) : (
+            <EmptyRow colSpan={6}>No progress available for the selected subject.</EmptyRow>
+          )}
+        </DataTable>
+      </Panel>
     </div>
   );
 }

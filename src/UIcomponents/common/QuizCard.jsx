@@ -1,95 +1,41 @@
 import React from "react";
+import { BookOpenCheck, ListChecks, Gauge, Timer, ArrowRight } from "lucide-react";
 
+/* Quiz tile in the quiz list. The whole card starts the quiz. */
 const QuizCard = ({ quiz, onClick, noOfQuestions, timeLimit }) => {
   return (
-    <div
+    <button
+      type="button"
       onClick={onClick}
-      style={{
-        width: "100%",
-        maxWidth: "320px",
-        backgroundColor: "white",
-        borderRadius: "12px",
-        boxShadow: "0 4px 10px rgba(0, 0, 0, 0.1)",
-        overflow: "hidden",
-        fontFamily: "Arial, sans-serif",
-        padding: "20px",
-        textAlign: "center",
-        cursor: "pointer",
-        transition: "transform 0.2s ease-in-out",
-      }}
+      className="ui:group ui:flex ui:w-full ui:flex-col ui:overflow-hidden ui:rounded-panel ui:border ui:border-line ui:bg-surface ui:text-left ui:shadow-card ui:transition-[border-color,box-shadow,transform] ui:duration-200 ui:ease-out-quart ui:hover:-translate-y-0.5 ui:hover:border-primary/50 ui:hover:shadow-pop ui:focus-visible:outline-none ui:focus-visible:ring-[3px] ui:focus-visible:ring-primary/30"
     >
-      {/* Header */}
-      <div
-        style={{
-          backgroundColor: "#0ba3e6",
-          color: "white",
-          fontSize: "18px",
-          fontWeight: "bold",
-          padding: "12px",
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          justifyContent: "center",
-        }}
-      >
-        📖 {quiz.topic || "General Knowledge"} {/* Show topic */}
+      <div className="ui:flex ui:items-center ui:gap-2.5 ui:bg-brand ui:px-5 ui:py-3.5 ui:text-on-brand">
+        <BookOpenCheck size={18} aria-hidden="true" className="ui:shrink-0" />
+        <span className="ui:truncate ui:text-[15px] ui:font-semibold">{quiz.topic || "General Knowledge"}</span>
       </div>
 
-      {/* Description */}
-      <p style={{ color: "#333", fontSize: "14px", margin: "16px 0" }}>
-        Test your skills in
-        <br />
-        <strong>{quiz.topic || "this topic"}</strong>
-      </p>
+      <div className="ui:flex ui:flex-1 ui:flex-col ui:gap-4 ui:p-5">
+        <p className="ui:text-[13.5px] ui:text-muted">
+          Test your skills in <strong className="ui:font-semibold ui:text-fg">{quiz.topic || "this topic"}</strong>
+        </p>
 
-      {/* Tags */}
-      <div style={{ display: "flex", justifyContent: "center", gap: "10px", marginBottom: "10px" }}>
-        <span
-          style={{
-            backgroundColor: "#f3f4f6",
-            padding: "6px 12px",
-            borderRadius: "20px",
-            fontSize: "12px",
-            fontWeight: "bold",
-          }}
-        >
-          {noOfQuestions} Questions
-        </span>
-        <span
-          style={{
-            backgroundColor: "#f3f4f6",
-            padding: "6px 12px",
-            borderRadius: "20px",
-            fontSize: "12px",
-            fontWeight: "bold",
-          }}
-        >
-          Medium {/* Keep "Medium" */}
+        <ul className="ui:flex ui:flex-wrap ui:gap-2 ui:text-[12.5px] ui:font-medium ui:text-fg">
+          <li className="ui:inline-flex ui:items-center ui:gap-1.5 ui:rounded-full ui:bg-subtle ui:px-2.5 ui:py-1">
+            <ListChecks size={14} aria-hidden="true" className="ui:text-muted" /> {noOfQuestions} Questions
+          </li>
+          <li className="ui:inline-flex ui:items-center ui:gap-1.5 ui:rounded-full ui:bg-subtle ui:px-2.5 ui:py-1">
+            <Gauge size={14} aria-hidden="true" className="ui:text-muted" /> Medium
+          </li>
+          <li className="ui:inline-flex ui:items-center ui:gap-1.5 ui:rounded-full ui:bg-primary-soft ui:px-2.5 ui:py-1 ui:text-primary-text">
+            <Timer size={14} aria-hidden="true" /> Quiz Time: {timeLimit} minutes
+          </li>
+        </ul>
+
+        <span className="ui:mt-auto ui:inline-flex ui:h-10 ui:items-center ui:justify-center ui:gap-2 ui:rounded-control ui:bg-primary ui:text-[14px] ui:font-medium ui:text-on-primary ui:transition-colors ui:group-hover:bg-primary-hover">
+          Start Quiz <ArrowRight size={16} aria-hidden="true" className="ui:transition-transform ui:group-hover:translate-x-0.5" />
         </span>
       </div>
-
-      {/* Quiz Time */}
-      <div style={{ color: "#0ba3e6", fontSize: "14px", fontWeight: "bold", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px", marginBottom: "12px" }}>
-        ⏳ Quiz Time: {timeLimit} minutes
-      </div>
-
-      {/* Button */}
-      <button
-        style={{
-          backgroundColor: "#0ba3e6",
-          color: "white",
-          border: "none",
-          padding: "12px",
-          width: "100%",
-          borderRadius: "8px",
-          fontSize: "14px",
-          fontWeight: "bold",
-          cursor: "pointer",
-        }}
-      >
-        Start Quiz
-      </button>
-    </div>
+    </button>
   );
 };
 

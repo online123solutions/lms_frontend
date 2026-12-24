@@ -10,7 +10,10 @@ import {
 } from "chart.js";
 import { useState, useEffect } from "react";
 import { fetchTraineeDashboard } from "../../api/traineeAPIservice";
-import { Dropdown } from "react-bootstrap";
+import { Target, Award, BarChart3 } from "lucide-react";
+import { PageHeader, Panel, Badge, EmptyState, Skeleton, InlineError } from "../../components/ui";
+import { FilterSelect } from "../../components/ui/DataTable";
+import { useChartColors, baseChartOptions } from "../../theme/chartColors";
 import "../../index.css"
 
 ChartJS.register(
@@ -22,13 +25,15 @@ ChartJS.register(
   ArcElement
 );
 
+const REPORT_TYPES = ["daily_quiz_reports", "weekly_quiz_reports", "monthly_quiz_reports", "final_exam_reports"];
+
 const AssessmentReport = () => {
   const [dashboardData, setDashboardData] = useState(null);
   const [clickedExam, setClickedExam] = useState(null);
   const [examMarks, setExamMarks] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [selectedReportType, setSelectedReportType] = useState("pre_assessment_reports");
+  const [selectedReportType, setSelectedReportType] = useState("daily_quiz_reports");
 
   const handleReportTypeChange = (type) => {
     setSelectedReportType(type);
@@ -41,20 +46,14 @@ const AssessmentReport = () => {
 
   const typeLabel = (type) => {
     switch (type) {
-      case "homework_reports":
-        return "Homework";
-      case "pre_assessment_reports":
-        return "Pre-Assessment";
-      case "post_assessment_reports":
-        return "Post-Assessment";
       case "daily_quiz_reports":
         return "Daily-Quiz";
       case "weekly_quiz_reports":
         return "Weekly-Quiz";
       case "monthly_quiz_reports":
         return "Monthly-Quiz";
-      case "annual_reports":
-        return "Annual";
+      case "final_exam_reports":
+        return "Final Quiz";
       default:
         return "";
     }
@@ -67,10 +66,11 @@ const AssessmentReport = () => {
         const response = await fetchTraineeDashboard(username);
         if (response.success) {
           setDashboardData(response.data);
-          if (response.data.pre_assessment_reports.length > 0) {
-            setSelectedReportType("pre_assessment_reports");
-            setClickedExam(`Pre-Assessment - ${response.data.pre_assessment_reports[0].exam_name}`);
-            setExamMarks(response.data.pre_assessment_reports[0]);
+          const firstType = REPORT_TYPES.find((t) => response.data[t]?.length > 0);
+          if (firstType) {
+            setSelectedReportType(firstType);
+            setClickedExam(`${typeLabel(firstType)} - ${response.data[firstType][0].exam_name}`);
+            setExamMarks(response.data[firstType][0]);
           }
         } else {
           setError("Failed to load dashboard data.");
@@ -85,10 +85,22 @@ const AssessmentReport = () => {
     loadDashboardData();
   }, []);
 
-  if (loading) return <p>Loading...</p>;
-  if (error) return <div>{error}</div>;
+  const c = useChartColors();
+
+  if (loading) {
+    return (
+      <div className="ui-scope">
+        <PageHeader title="Assessment Report" />
+        <div className="ui:flex ui:flex-col ui:gap-4" aria-label="Loading">
+          <Skeleton className="ui:h-[340px]" />
+          <div className="ui:grid ui:gap-4 ui:lg:grid-cols-2"><Skeleton className="ui:h-72" /><Skeleton className="ui:h-72" /></div>
+        </div>
+      </div>
+    );
+  }
+  if (error) return <div className="ui-scope"><PageHeader title="Assessment Report" /><InlineError>{error}</InlineError></div>;
   if (!dashboardData || Object.keys(dashboardData).length === 0) {
-    return <div>No data is available for the trainee.</div>;
+    return <div className="ui-scope"><PageHeader title="Assessment Report" /><Panel><EmptyState title="No data is available for the trainee." /></Panel></div>;
   }
 
   const filteredReports = dashboardData[selectedReportType] || [];
@@ -103,18 +115,11 @@ const AssessmentReport = () => {
       {
         label: "Trainee Marks",
         data: traineeMarks,
-        backgroundColor: "#b497d6",
+        backgroundColor: c.primary,
+        hoverBackgroundColor: c.primaryHover,
+        borderRadius: 6,
+        maxBarThickness: 44,
       },
-      // {
-      //   label: "Average Marks",
-      //   data: averageMarks,
-      //   backgroundColor: "rgba(153, 102, 255, 0.8)",
-      // },
-      // {
-      //   label: "Highest Marks",
-      //   data: highestMarks,
-      //   backgroundColor: "rgba(255, 159, 64, 0.8)",
-      // },
     ],
   };
 
@@ -128,18 +133,13 @@ const AssessmentReport = () => {
     }
   };
 
+  const base = baseChartOptions(c);
   const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: { position: "top" },
-      tooltip: { mode: "index", intersect: false },
-    },
-    scales: {
-      x: { grid: { display: false } },
-      y: { beginAtZero: true, max: 100 },
-    },
+    ...base,
+    plugins: { ...base.plugins, tooltip: { ...base.plugins.tooltip, mode: "index", intersect: false } },
+    scales: { ...base.scales, y: { ...base.scales.y, beginAtZero: true, max: 100 } },
     onClick: handleChartClick,
+    onHover: (event, els) => { if (event.native?.target) event.native.target.style.cursor = els.length ? "pointer" : "default"; },
   };
 
   const pieChartData = {
@@ -152,167 +152,121 @@ const AssessmentReport = () => {
           examMarks?.wrong_questions || 0,
           examMarks?.unattempted_questions || 0,
         ],
-        backgroundColor: ["#4caf50", "#f44336", "#ffeb3b"],
+        backgroundColor: [c.success, c.danger, c.warning],
+        borderColor: c.surface,
+        borderWidth: 2,
         hoverOffset: 4,
       },
     ],
   };
+  const pieOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { ...base.plugins.legend, position: "bottom", align: "center" }, tooltip: base.plugins.tooltip },
+  };
+
+  const facts = [
+    ["Total Questions", examMarks?.total_questions],
+    ["Correct Questions", examMarks?.correct_questions],
+    ["Wrong Questions", examMarks?.wrong_questions],
+    ["Unattempted Questions", examMarks?.unattempted_questions],
+  ];
 
   return (
-    <div className="assessment-report" style={{ width: "100%", padding: "20px"}}>
-      <div className="chart-section" style={{ position: "relative", height: "308px", width: "100%" }}>
-        <div style={{ position: "absolute", top: "10px", right: "10px", zIndex: 10 }}>
-          <Dropdown>
-            <Dropdown.Toggle
-              variant="light"
-              id="dropdown-basic"
-              style={{
-                backgroundColor: "white",
-                border: "1px solid #ccc",
-                textAlign: "left",
-                color: "black",
-                boxShadow: "none",
-                width: "auto",
-                minWidth: "100px",
-              }}
-            >
-              {typeLabel(selectedReportType)}
-            </Dropdown.Toggle>
-            <Dropdown.Menu>
-              <Dropdown.Item onClick={() => handleReportTypeChange("homework_reports")}>Homework</Dropdown.Item>
-              <Dropdown.Item onClick={() => handleReportTypeChange("pre_assessment_reports")}>Pre-Assessment</Dropdown.Item>
-              <Dropdown.Item onClick={() => handleReportTypeChange("post_assessment_reports")}>Post-Assessment</Dropdown.Item>
-              <Dropdown.Item onClick={() => handleReportTypeChange("daily_quiz_reports")}>Daily-Quiz</Dropdown.Item>
-              <Dropdown.Item onClick={() => handleReportTypeChange("weekly_quiz_reports")}>Weekly-Quiz</Dropdown.Item>
-              <Dropdown.Item onClick={() => handleReportTypeChange("monthly_quiz_reports")}>Monthly-Quiz</Dropdown.Item>
-              <Dropdown.Item onClick={() => handleReportTypeChange("annual_reports")}>Annual</Dropdown.Item>
-            </Dropdown.Menu>
-          </Dropdown>
+    <div className="ui-scope">
+      <PageHeader
+        title="Assessment Report"
+        description="Your scores by assessment type. Select a bar to see that exam."
+        actions={
+          <FilterSelect id="report-type" label="Report type" value={selectedReportType} onChange={(e) => handleReportTypeChange(e.target.value)}>
+            <option value="daily_quiz_reports">Daily-Quiz</option>
+            <option value="weekly_quiz_reports">Weekly-Quiz</option>
+            <option value="monthly_quiz_reports">Monthly-Quiz</option>
+            <option value="final_exam_reports">Final Quiz</option>
+          </FilterSelect>
+        }
+      />
+
+      <Panel title={`${typeLabel(selectedReportType)} scores`} description={`${filteredReports.length} ${filteredReports.length === 1 ? "exam" : "exams"}`}>
+        <div className="ui:relative ui:h-[300px] ui:p-4">
+          {filteredReports.length ? (
+            <Bar data={chartData} options={chartOptions} aria-label={`${typeLabel(selectedReportType)} scores chart`} role="img" />
+          ) : (
+            <div className="ui:grid ui:h-full ui:place-items-center"><EmptyState icon={BarChart3} title={`No ${typeLabel(selectedReportType)} reports yet.`} /></div>
+          )}
         </div>
-        <Bar data={chartData} options={chartOptions} />
-      </div>
+      </Panel>
 
-      <div style={{ display: "flex", justifyContent: "space-between", marginTop: "20px", height: "40%" }}>
-        <div
-          style={{
-            width: "48%",
-            padding: "10px",
-            border: "1px solid #ddd",
-            borderRadius: "5px",
-            height: "100%",
-            display: "flex",
-            justifyContent: "space-between",
-          }}
-        >
-          <div style={{ width: "50%" }}>
-            <h4>Marks Overview</h4>
-            <h5 style={{ marginTop: "20px", fontStyle: "italic", color: "#555" }}>
-              Exam : {clickedExam}
-            </h5>
-            <br />
-            <p>
-              <strong style={{ color: "#0ba3e6", fontSize: "1.1em" }}>
-                🎯 Your Score: {examMarks?.trainee_score || "N/A"}%
-              </strong>
-            </p>
-            <p><strong>Total Questions:</strong> {examMarks?.total_questions || "N/A"}</p>
-            <p><strong>Correct Questions:</strong> {examMarks?.correct_questions || "N/A"}</p>
-            <p><strong>Wrong Questions:</strong> {examMarks?.wrong_questions || "N/A"}</p>
-            <p><strong>Unattempted Questions:</strong> {examMarks?.unattempted_questions || "N/A"}</p>
-
-            {examMarks?.certificate_url && (
-              <a
-                href={`https://mechanzo.com${examMarks.certificate_url}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ display: "block", marginTop: "10px", color: "#1976d2" }}
-              >
-                <button class="btn btn-primary">Download Certificate</button>
-              </a>
-            )}
-          </div>
-          <div style={{ width: "45%", display: "flex", justifyContent: "center", alignItems: "center" }}>
-            <Pie data={pieChartData} />
-          </div>
-        </div>
-
-        <div
-          style={{
-            width: "48%",
-            padding: "10px",
-            border: "1px solid #ddd",
-            borderRadius: "5px",
-            height: "100%",
-          }}
-        >
-          <h4>Question-wise Feedback</h4>
-          {examMarks?.questions_feedback && examMarks.questions_feedback.length > 0 ? (
-            <div
-              style={{
-                maxHeight: "335px",
-                overflowY: "auto",
-                marginTop: "10px",
-              }}
-            >
-              {examMarks.questions_feedback.map((q, index) => (
-                <div
-                  key={index}
-                  style={{
-                    borderBottom: "1px solid #eee",
-                    paddingBottom: "10px",
-                    marginBottom: "10px",
-                  }}
+      <div className="ui:mt-4 ui:grid ui:gap-4 ui:lg:grid-cols-2">
+        <Panel title="Marks Overview" description={clickedExam ? `Exam : ${clickedExam}` : undefined}>
+          <div className="ui:grid ui:gap-5 ui:p-5 ui:sm:grid-cols-[minmax(0,1fr)_200px]">
+            <div className="ui:flex ui:flex-col ui:gap-4">
+              <div className="ui:flex ui:items-center ui:gap-3 ui:rounded-control ui:bg-primary-soft ui:px-4 ui:py-3">
+                <Target size={20} aria-hidden="true" className="ui:shrink-0 ui:text-primary-text" />
+                <div>
+                  <div className="ui:text-[12.5px] ui:font-medium ui:text-primary-text">Your Score</div>
+                  <div className="ui-num ui:text-[22px] ui:font-semibold ui:leading-tight ui:text-fg">{examMarks?.trainee_score || "N/A"}%</div>
+                </div>
+              </div>
+              <dl className="ui:divide-y ui:divide-line ui:text-[13.5px]">
+                {facts.map(([k, v]) => (
+                  <div key={k} className="ui:flex ui:justify-between ui:gap-3 ui:py-2">
+                    <dt className="ui:text-muted">{k}</dt>
+                    <dd className="ui-num ui:font-semibold ui:text-fg">{v || "N/A"}</dd>
+                  </div>
+                ))}
+              </dl>
+              {examMarks?.certificate_url && (
+                <a
+                  href={`https://mechanzo.com${examMarks.certificate_url}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ui:inline-flex ui:h-9 ui:items-center ui:justify-center ui:gap-2 ui:self-start ui:rounded-control ui:bg-primary ui:px-3.5 ui:text-[13.5px] ui:font-medium ui:text-on-primary ui:no-underline ui:hover:bg-primary-hover"
                 >
-                  <p><strong>Q{index + 1}:</strong> {q.question}</p>
+                  <Award size={16} aria-hidden="true" /> Download Certificate
+                </a>
+              )}
+            </div>
+            <div className="ui:relative ui:h-[220px]">
+              <Pie data={pieChartData} options={pieOptions} role="img" aria-label="Correct, wrong and unattempted questions" />
+            </div>
+          </div>
+        </Panel>
+
+        <Panel title="Question-wise Feedback" description={examMarks?.questions_feedback?.length ? `${examMarks.questions_feedback.length} questions` : undefined}>
+          {examMarks?.questions_feedback && examMarks.questions_feedback.length > 0 ? (
+            <ol className="ui:max-h-[420px] ui:divide-y ui:divide-line ui:overflow-y-auto">
+              {examMarks.questions_feedback.map((q, index) => (
+                <li key={index} className="ui:flex ui:flex-col ui:gap-2 ui:px-5 ui:py-4 ui:text-[13.5px]">
+                  <div className="ui:flex ui:items-start ui:justify-between ui:gap-3">
+                    <p className="ui:text-fg"><span className="ui:font-semibold">Q{index + 1}:</span> {q.question}</p>
+                    <Badge tone={q.is_correct ? "success" : "danger"} className="ui:shrink-0">{q.is_correct ? "✔ Correct" : "✘ Incorrect"}</Badge>
+                  </div>
                   {q.question_image && (
-                    <img
-                      src={q.question_image}
-                      alt={`Question ${index + 1}`}
-                      style={{ maxWidth: "100%", maxHeight: "200px", objectFit: "contain", marginBottom: "8px" }}
-                    />
+                    <img src={q.question_image} alt={`Question ${index + 1}`} className="ui:max-h-[200px] ui:max-w-full ui:self-start ui:rounded-control ui:bg-white ui:object-contain" />
                   )}
                   <p>
-                    <strong>Your Answer:</strong>{" "}
-                    <span
-                      style={{
-                        color: q.is_correct ? "green" : "red",
-                        fontWeight: "bold",
-                      }}
-                    >
+                    <span className="ui:text-muted">Your Answer:</span>{" "}
+                    <span className={`ui:font-semibold ${q.is_correct ? "ui:text-success-text" : "ui:text-danger-text"}`}>
                       {q.trainee_answer || (q.trainee_answer_image ? "" : "Not Answered")}
                     </span>
                   </p>
                   {q.trainee_answer_image && (
-                    <img
-                      src={q.trainee_answer_image}
-                      alt="Your answer"
-                      style={{ maxWidth: "100%", maxHeight: "120px", objectFit: "contain", marginBottom: "8px" }}
-                    />
+                    <img src={q.trainee_answer_image} alt="Your answer" className="ui:max-h-[120px] ui:max-w-full ui:self-start ui:rounded-control ui:bg-white ui:object-contain" />
                   )}
                   <p>
-                    <strong>Correct Answer:</strong> {q.correct_answer}
+                    <span className="ui:text-muted">Correct Answer:</span> <span className="ui:font-medium ui:text-fg">{q.correct_answer}</span>
                   </p>
                   {q.correct_answer_image && (
-                    <img
-                      src={q.correct_answer_image}
-                      alt="Correct answer"
-                      style={{ maxWidth: "100%", maxHeight: "120px", objectFit: "contain", marginBottom: "8px" }}
-                    />
+                    <img src={q.correct_answer_image} alt="Correct answer" className="ui:max-h-[120px] ui:max-w-full ui:self-start ui:rounded-control ui:bg-white ui:object-contain" />
                   )}
-                  <p>
-                    <strong>Status:</strong>{" "}
-                    <span style={{ color: q.is_correct ? "green" : "red" }}>
-                      {q.is_correct ? "✔ Correct" : "✘ Incorrect"}
-                    </span>
-                  </p>
-                </div>
+                </li>
               ))}
-            </div>
+            </ol>
           ) : (
-            <p style={{ color: "#888", marginTop: "10px" }}>No question feedback available.</p>
+            <EmptyState title="No question feedback available." />
           )}
-        </div>
-
+        </Panel>
       </div>
     </div>
   );

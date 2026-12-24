@@ -12,6 +12,18 @@ import {
 } from "../../api/traineeAPIservice";
 import "../../utils/css/Trainee CSS/chat.css";
 import "../../index.css";
+import { ArrowLeft, FileText, Image as ImageIcon, Inbox, MessageSquarePlus, MessagesSquare, Paperclip, Plus, Send, ShieldAlert, Star, X } from "lucide-react";
+import { PageHeader, Panel, Badge, Button as UiButton, Skeleton, fieldClass } from "../../components/ui";
+import { SearchField } from "../../components/ui/DataTable";
+import { SectionHub, ChatFrame, ListScroll, QueryListItem, PaneMessage, ThreadHeader, MessageArea, Bubble, Composer, Field, Notice, textareaClass } from "../../components/chat/ChatParts";
+
+const concernTone = (status) => {
+  const s = (status || "").toLowerCase();
+  if (s === "resolved" || s === "closed") return "success";
+  if (s === "in_progress" || s === "in progress") return "warning";
+  return "primary";
+};
+const priorityTone = (p) => ({ high: "danger", medium: "warning" })[(p || "").toLowerCase()] || "neutral";
 
 const DEPARTMENTS = [
   "IT",
@@ -126,8 +138,6 @@ export default function TraineeChat() {
       return query.raised_by === currentUsername ? "You" : "Trainee";
     return "Trainer";
   };
-
-  const bubbleClass = (who) => (who === "Trainer" ? "trainer" : "trainee");
 
   const handleNewQuery = async () => {
     const text = newQueryText.trim();
@@ -323,380 +333,312 @@ export default function TraineeChat() {
   };
 
   // ------------------- RENDER -------------------
-  return (
-    <div className="qc-root">
-      <div className="qc-shell">
-        {/* Top Bar */}
-        <div className="qc-topbar">
-          <div className="qc-top-left">
-            <h2>Trainee Queries & Feedback</h2>
-            {error && <div className="error-message">{error}</div>}
-            {submitSuccess && (
-              <div className="success-message">
-                Feedback submitted successfully!
-              </div>
-            )}
-          </div>
-        </div>
+  const backToOptions = () => setActiveSection(null);
+  const attachChip =
+    "ui:inline-flex ui:max-w-full ui:items-center ui:gap-1.5 ui:rounded-full ui:border ui:border-line ui:bg-surface ui:px-2.5 ui:py-1 ui:text-[12px] ui:font-medium ui:text-primary-text ui:no-underline";
 
-        {/* --- OPTIONS MENU --- */}
-        {activeSection === null ? (
-          <div className="query-options">
-            <h3>Select an Option</h3>
-            <div className="options-row">
-              <button
-                className="btn-option"
-                onClick={() => setActiveSection("feedback")}
-              >
-                Feedback
-              </button>
-              <button
-                className="btn-option"
-                onClick={() => setActiveSection("raise")}
-              >
-                Raise Queries
-              </button>
-              <button
-                className="btn-option"
-                onClick={() => setActiveSection("concern")}
-              >
-                Concerns
-              </button>
-            </div>
-          </div>
-        ) : activeSection === "raise" ? (
-          // --- QUERIES SECTION ---
-          <div className="query-chat-container">
-            <aside className="query-list">
-              <div className="list-search">
-                <input
+  return (
+    <div className="ui-scope">
+      {/* Top Bar */}
+      <PageHeader
+        title="Trainee Queries & Feedback"
+        description={activeSection === null ? "Select an Option" : undefined}
+        actions={
+          activeSection !== null && (
+            <UiButton onClick={backToOptions}>
+              <ArrowLeft size={15} aria-hidden="true" /> Back to Options
+            </UiButton>
+          )
+        }
+      />
+      {error && <Notice>{error}</Notice>}
+      {submitSuccess && <Notice tone="success">Feedback submitted successfully!</Notice>}
+
+      {/* --- OPTIONS MENU --- */}
+      {activeSection === null ? (
+        <SectionHub
+          onSelect={setActiveSection}
+          options={[
+            { key: "feedback", label: "Feedback", description: "Rate your trainer.", icon: Star },
+            { key: "raise", label: "Raise Queries", description: "Ask your trainer a question.", icon: MessagesSquare },
+            { key: "concern", label: "Concerns", description: "Raise or track a concern.", icon: ShieldAlert },
+          ]}
+        />
+      ) : activeSection === "raise" ? (
+        // --- QUERIES SECTION ---
+        <ChatFrame
+          list={
+            <>
+              <div className="ui:flex ui:items-end ui:gap-2 ui:border-b ui:border-line ui:p-3">
+                <SearchField
+                  id="tc-search"
+                  label="Search queries"
+                  className="ui:sm:w-full"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="Search queries..."
                 />
+                <UiButton variant="primary" className="ui:h-9 ui:shrink-0" onClick={() => setSelectedQuery(null)} aria-label="New query">
+                  <Plus size={15} aria-hidden="true" /> New
+                </UiButton>
               </div>
-              {isLoading ? (
-                <div className="loading-state">Loading queries...</div>
-              ) : filtered.length === 0 ? (
-                <div className="empty-state">
-                  <div className="empty-emoji">📝</div>
-                  <div>No queries found</div>
-                  <button
-                    className="btn-outline"
-                    onClick={() => setSelectedQuery(null)}
-                  >
-                    Create one
-                  </button>
-                </div>
-              ) : (
-                <ul className="list-items">
-                  {filtered.map((q) => (
-                    <li
-                      key={q.id}
-                      className={`chat-list-item ${
-                        selectedQuery?.id === q.id ? "active" : ""
-                      }`}
-                      onClick={() => setSelectedQuery(q)}
-                    >
-                      <div className="item-title">Query #{q.id}</div>
-                      <div className="item-sub">
-                        {q.question || "No question"}
-                      </div>
-                      <div className="item-meta">
-                        <span>{q.category || "general"}</span>
-                        <span>{timeAgo(q.created_at)}</span>
-                      </div>
-                    </li>
+              <ListScroll>
+                {isLoading ? (
+                  <div className="ui:flex ui:flex-col ui:gap-2 ui:p-3" role="status" aria-label="Loading queries...">
+                    <Skeleton className="ui:h-16" />
+                    <Skeleton className="ui:h-16" />
+                    <Skeleton className="ui:h-16" />
+                  </div>
+                ) : filtered.length === 0 ? (
+                  <PaneMessage icon={MessageSquarePlus} title="No queries found">
+                    <UiButton size="sm" onClick={() => setSelectedQuery(null)}>
+                      Create one
+                    </UiButton>
+                  </PaneMessage>
+                ) : (
+                  <ul aria-label="Your queries">
+                    {filtered.map((q) => (
+                      <QueryListItem
+                        key={q.id}
+                        active={selectedQuery?.id === q.id}
+                        onClick={() => setSelectedQuery(q)}
+                        title={`Query #${q.id}`}
+                        sub={q.question || "No question"}
+                        metaLeft={q.category || "general"}
+                        metaRight={timeAgo(q.created_at)}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </ListScroll>
+            </>
+          }
+        >
+          {/* Chat/New Query */}
+          {!selectedQuery ? (
+            <div className="ui:flex ui:flex-1 ui:flex-col ui:gap-4 ui:overflow-y-auto ui:p-5">
+              <h3 className="ui:text-[15px] ui:font-semibold ui:text-fg">New query</h3>
+              <Field id="tc-category" label="Category" className="ui:max-w-xs">
+                <select id="tc-category" className={fieldClass} value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c[0].toUpperCase() + c.slice(1)}
+                    </option>
                   ))}
-                </ul>
-              )}
-            </aside>
+                </select>
+              </Field>
 
-            {/* Chat/New Query */}
-            <main className="chat-main">
-              {!selectedQuery ? (
-                <div className="new-query-form card">
-                  <div className="form-group">
-                    <label>Category</label>
-                    <select
-                      value={newCategory}
-                      onChange={(e) => setNewCategory(e.target.value)}
-                    >
-                      {CATEGORIES.map((c) => (
-                        <option key={c} value={c}>
-                          {c[0].toUpperCase() + c.slice(1)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              <Field id="tc-query" label="Write your query">
+                <textarea
+                  id="tc-query"
+                  className={textareaClass}
+                  value={newQueryText}
+                  onChange={(e) => setNewQueryText(e.target.value)}
+                  placeholder="Type your question for the trainer…"
+                />
+              </Field>
 
-                  <label className="form-label">Write your query</label>
-                  <textarea
-                    value={newQueryText}
-                    onChange={(e) => setNewQueryText(e.target.value)}
-                    placeholder="Type your question for the trainer…"
-                  />
-
-                  {/* Attachments */}
-                  <div className="form-group" style={{ marginTop: 12 }}>
-                    <label className="form-label" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-                      <span>📎</span> Attach Files <span style={{ fontSize: 11, color: "#888", fontWeight: 400 }}>(PDF or images, multiple allowed)</span>
-                    </label>
-                    <input
-                      type="file"
-                      accept=".pdf,image/*"
-                      multiple
-                      onChange={e => setQueryFiles(Array.from(e.target.files))}
-                      style={{ fontSize: 13 }}
-                    />
-                    {queryFiles.length > 0 && (
-                      <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 6 }}>
-                        {queryFiles.map((f, i) => (
-                          <span key={i} style={{
-                            display: "inline-flex", alignItems: "center", gap: 4,
-                            padding: "3px 10px", background: "#f0f4ff",
-                            border: "1px solid #c7d7fb", borderRadius: 20,
-                            fontSize: 12, color: "#1a73e8"
-                          }}>
-                            {f.type.startsWith("image/") ? "🖼️" : "📄"} {f.name}
-                            <button
-                              type="button"
-                              onClick={() => setQueryFiles(prev => prev.filter((_, idx) => idx !== i))}
-                              style={{ background: "none", border: "none", cursor: "pointer", color: "#888", padding: 0, lineHeight: 1 }}
-                            >×</button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="actions">
-                    <button className="btn-primary" onClick={handleNewQuery}>
-                      Send
-                    </button>
-                    <button
-                      className="btn-back"
-                      onClick={() => setActiveSection(null)}
-                    >
-                      Back
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="thread-header">
-                    <button
-                      className="btn-back-inline"
-                      onClick={() => setSelectedQuery(null)}
-                      style={{ marginRight: 10, flexShrink: 0 }}
-                    >
-                      ← Back
-                    </button>
-                    <div className="thread-title">
-                      {selectedQuery.question?.slice(0, 120) ||
-                        `Query #${selectedQuery.id}`}
-                    </div>
-                  </div>
-
-                  <div className="message-area">
-                    <div className="bubble-row left">
-                      <div className="bubble trainee">
-                        <div className="bubble-text">
-                          {selectedQuery.question}
-                        </div>
-                        {selectedQuery.attachments?.length > 0 && (
-                          <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 6 }}>
-                            {selectedQuery.attachments.map((path, i) => {
-                              const url = mediaUrl(path);
-                              const isImg = /\.(png|jpg|jpeg|gif|webp)$/i.test(path);
-                              return isImg ? (
-                                <a key={i} href={url} target="_blank" rel="noreferrer">
-                                  <img src={url} alt={`attachment-${i + 1}`}
-                                    style={{ maxWidth: 120, maxHeight: 90, borderRadius: 6, border: "1px solid #ddd", cursor: "pointer" }} />
-                                </a>
-                              ) : (
-                                <a key={i} href={url} target="_blank" rel="noreferrer"
-                                  style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px",
-                                    background: "#fff", border: "1px solid #c7d7fb", borderRadius: 20,
-                                    fontSize: 12, color: "#1a73e8", textDecoration: "none" }}>
-                                  📄 {path.split('/').pop()}
-                                </a>
-                              );
-                            })}
-                          </div>
-                        )}
-                        <div className="bubble-meta">
-                          {selectedQuery.raised_by === currentUsername
-                            ? "You"
-                            : selectedQuery.raised_by}{" "}
-                          · {timeAgo(selectedQuery.created_at)}
-                        </div>
-                      </div>
-                    </div>
-
-                    {selectedQuery.responses?.map((r, idx) => {
-                      const who = whoForResponse(r, selectedQuery);
-                      const side = who === "Trainer" ? "right" : "left";
-                      const name = who === "You" ? currentUsername : who;
-                      return (
-                        <div
-                          key={r.id || idx}
-                          className={`bubble-row ${side}`}
+              {/* Attachments */}
+              <div>
+                <label htmlFor="tc-files" className="ui:mb-1.5 ui:flex ui:items-center ui:gap-1.5 ui:text-[13px] ui:font-medium ui:text-fg">
+                  <Paperclip size={14} aria-hidden="true" /> Attach Files{" "}
+                  <span className="ui:text-[12px] ui:font-normal ui:text-muted">(PDF or images, multiple allowed)</span>
+                </label>
+                <input
+                  id="tc-files"
+                  type="file"
+                  accept=".pdf,image/*"
+                  multiple
+                  onChange={(e) => setQueryFiles(Array.from(e.target.files))}
+                  className="ui:block ui:w-full ui:text-[13px] ui:text-muted ui:file:mr-3 ui:file:h-9 ui:file:cursor-pointer ui:file:rounded-control ui:file:border ui:file:border-line-strong ui:file:bg-surface ui:file:px-3 ui:file:text-[13px] ui:file:font-medium ui:file:text-fg"
+                />
+                {queryFiles.length > 0 && (
+                  <ul className="ui:mt-2 ui:flex ui:flex-wrap ui:gap-1.5" aria-label="Selected files">
+                    {queryFiles.map((f, i) => (
+                      <li key={i} className={attachChip}>
+                        {f.type.startsWith("image/") ? <ImageIcon size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
+                        <span className="ui:truncate">{f.name}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${f.name}`}
+                          onClick={() => setQueryFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                          className="ui:-mr-1 ui:grid ui:size-5 ui:place-items-center ui:rounded-full ui:text-muted ui:hover:bg-hover ui:hover:text-fg"
                         >
-                          <div className={`bubble ${bubbleClass(who)}`}>
-                            <div className="bubble-text">{r.response}</div>
-                            <div className="bubble-meta">
-                              {name} · {timeAgo(r.responded_at)}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    <div ref={listEndRef} />
-                  </div>
-
-                  <div className="reply-box sticky">
-                    <input
-                      value={replyText}
-                      onChange={(e) => setReplyText(e.target.value)}
-                      onKeyDown={onReplyKeyDown}
-                      placeholder="Type your reply and press Enter…"
-                    />
-                    <button className="btn-primary" onClick={handleReply}>
-                      Send
-                    </button>
-                  </div>
-                </>
-              )}
-            </main>
-          </div>
-        ) : activeSection === "feedback" ? (
-          // --- FEEDBACK SECTION ---
-          <div className="feedback-section card">
-            <h3>Provide Feedback for Trainer</h3>
-            {feedbackLoading ? (
-              <div className="loading-state">Loading trainers...</div>
-            ) : (
-              <div className="feedback-form">
-                <div className="form-group">
-                  <label>Select Trainer *</label>
-                  <select
-                    value={feedback.trainer_id}
-                    onChange={(e) =>
-                      handleFeedbackChange("trainer_id", e.target.value)
-                    }
-                    required
-                    disabled={trainers.length === 0}
-                  >
-                    <option value="">-- Select a trainer --</option>
-                    {trainers.map((trainer) => {
-                      const trainerId = trainer.id;
-                      const trainerName = trainer.name || trainer.username || `Trainer #${trainerId}`;
-                      return (
-                        <option key={trainerId} value={trainerId}>
-                          {trainerName}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  {trainers.length === 0 && !feedbackLoading && (
-                    <small className="text-muted" style={{ display: "block", marginTop: "5px" }}>
-                      No trainers available
-                    </small>
-                  )}
-                </div>
-                <div className="form-group">
-                  <label>Communication (1-5)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="5"
-                    value={feedback.communication}
-                    onChange={(e) =>
-                      handleFeedbackChange("communication", e.target.value)
-                    }
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Subject Knowledge (1-5)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="5"
-                    value={feedback.subjectKnowledge}
-                    onChange={(e) =>
-                      handleFeedbackChange("subjectKnowledge", e.target.value)
-                    }
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Mentorship (1-5)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="5"
-                    value={feedback.mentorship}
-                    onChange={(e) =>
-                      handleFeedbackChange("mentorship", e.target.value)
-                    }
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Custom Feedback</label>
-                  <textarea
-                    rows={3}
-                    value={feedback.customFeedback}
-                    onChange={(e) =>
-                      handleFeedbackChange("customFeedback", e.target.value)
-                    }
-                    placeholder="Any suggestions?"
-                  />
-                </div>
-                <div className="actions">
-                  <button
-                    className="btn-primary"
-                    onClick={handleSubmitFeedback}
-                    disabled={!feedback.trainer_id}
-                  >
-                    Submit
-                  </button>
-                  <button
-                    className="btn-back"
-                    onClick={() => setActiveSection(null)}
-                  >
-                    Back
-                  </button>
-                </div>
+                          <X size={12} aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-            )}
-          </div>
-        ) : (
-          // --- CONCERN SECTION ---
-          <div className="concern-section card">
-            <h3>Raise or Track a Concern</h3>
 
+              <div className="ui:flex ui:gap-2">
+                <UiButton variant="primary" onClick={handleNewQuery}>
+                  <Send size={15} aria-hidden="true" /> Send
+                </UiButton>
+                <UiButton variant="ghost" onClick={() => setActiveSection(null)}>
+                  Back
+                </UiButton>
+              </div>
+            </div>
+          ) : (
+            <>
+              <ThreadHeader
+                title={selectedQuery.question?.slice(0, 120) || `Query #${selectedQuery.id}`}
+                onBack={() => setSelectedQuery(null)}
+              />
+
+              <MessageArea>
+                <Bubble
+                  meta={`${selectedQuery.raised_by === currentUsername ? "You" : selectedQuery.raised_by} · ${timeAgo(selectedQuery.created_at)}`}
+                >
+                  {selectedQuery.question}
+                  {selectedQuery.attachments?.length > 0 && (
+                    <div className="ui:mt-2 ui:flex ui:flex-wrap ui:gap-1.5">
+                      {selectedQuery.attachments.map((path, i) => {
+                        const url = mediaUrl(path);
+                        const isImg = /\.(png|jpg|jpeg|gif|webp)$/i.test(path);
+                        return isImg ? (
+                          <a key={i} href={url} target="_blank" rel="noreferrer">
+                            <img
+                              src={url}
+                              alt={`attachment-${i + 1}`}
+                              className="ui:max-h-[90px] ui:max-w-[120px] ui:rounded-control ui:border ui:border-line"
+                            />
+                          </a>
+                        ) : (
+                          <a key={i} href={url} target="_blank" rel="noreferrer" className={attachChip}>
+                            <FileText size={13} aria-hidden="true" /> <span className="ui:truncate">{path.split("/").pop()}</span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
+                </Bubble>
+
+                {selectedQuery.responses?.map((r, idx) => {
+                  const who = whoForResponse(r, selectedQuery);
+                  const side = who === "Trainer" ? "right" : "left";
+                  const name = who === "You" ? currentUsername : who;
+                  return (
+                    <Bubble key={r.id || idx} mine={side === "right"} meta={`${name} · ${timeAgo(r.responded_at)}`}>
+                      {r.response}
+                    </Bubble>
+                  );
+                })}
+                <div ref={listEndRef} />
+              </MessageArea>
+
+              <Composer
+                id="tc-reply"
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                onKeyDown={onReplyKeyDown}
+                onSend={handleReply}
+                placeholder="Type your reply and press Enter…"
+              />
+            </>
+          )}
+        </ChatFrame>
+      ) : activeSection === "feedback" ? (
+        // --- FEEDBACK SECTION ---
+        <Panel title="Provide Feedback for Trainer" className="ui:max-w-2xl">
+          {feedbackLoading ? (
+            <div className="ui:flex ui:flex-col ui:gap-3 ui:p-5" role="status" aria-label="Loading trainers...">
+              <Skeleton className="ui:h-10" />
+              <Skeleton className="ui:h-10" />
+              <Skeleton className="ui:h-24" />
+            </div>
+          ) : (
+            <div className="ui:flex ui:flex-col ui:gap-4 ui:p-5">
+              <Field
+                id="fb-trainer"
+                label="Select Trainer *"
+                hint={trainers.length === 0 && !feedbackLoading ? "No trainers available" : undefined}
+              >
+                <select
+                  id="fb-trainer"
+                  className={fieldClass}
+                  value={feedback.trainer_id}
+                  onChange={(e) => handleFeedbackChange("trainer_id", e.target.value)}
+                  required
+                  disabled={trainers.length === 0}
+                >
+                  <option value="">-- Select a trainer --</option>
+                  {trainers.map((trainer) => {
+                    const trainerId = trainer.id;
+                    const trainerName = trainer.name || trainer.username || `Trainer #${trainerId}`;
+                    return (
+                      <option key={trainerId} value={trainerId}>
+                        {trainerName}
+                      </option>
+                    );
+                  })}
+                </select>
+              </Field>
+              <div className="ui:grid ui:gap-4 ui:sm:grid-cols-3">
+                {[
+                  ["communication", "Communication (1-5)"],
+                  ["subjectKnowledge", "Subject Knowledge (1-5)"],
+                  ["mentorship", "Mentorship (1-5)"],
+                ].map(([key, label]) => (
+                  <Field key={key} id={`fb-${key}`} label={label}>
+                    <input
+                      id={`fb-${key}`}
+                      type="number"
+                      min="1"
+                      max="5"
+                      className={fieldClass}
+                      value={feedback[key]}
+                      onChange={(e) => handleFeedbackChange(key, e.target.value)}
+                    />
+                  </Field>
+                ))}
+              </div>
+              <Field id="fb-custom" label="Custom Feedback">
+                <textarea
+                  id="fb-custom"
+                  rows={3}
+                  className={textareaClass}
+                  value={feedback.customFeedback}
+                  onChange={(e) => handleFeedbackChange("customFeedback", e.target.value)}
+                  placeholder="Any suggestions?"
+                />
+              </Field>
+              <div className="ui:flex ui:gap-2">
+                <UiButton variant="primary" onClick={handleSubmitFeedback} disabled={!feedback.trainer_id}>
+                  Submit
+                </UiButton>
+                <UiButton variant="ghost" onClick={() => setActiveSection(null)}>
+                  Back
+                </UiButton>
+              </div>
+            </div>
+          )}
+        </Panel>
+      ) : (
+        // --- CONCERN SECTION ---
+        <div className="ui:grid ui:items-start ui:gap-4 ui:xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <Panel title="Raise or Track a Concern">
             {/* New Concern Form */}
-            <div className="new-concern-form">
-              <div className="form-grid">
-                <div className="form-group">
-                  <label>Title</label>
+            <div className="ui:flex ui:flex-col ui:gap-4 ui:p-5">
+              <div className="ui:grid ui:gap-4 ui:sm:grid-cols-3">
+                <Field id="cc-title" label="Title" className="ui:sm:col-span-3">
                   <input
+                    id="cc-title"
                     type="text"
+                    className={fieldClass}
                     value={newConcern.title}
                     placeholder="Enter concern title"
-                    onChange={(e) =>
-                      setNewConcern((p) => ({ ...p, title: e.target.value }))
-                    }
+                    onChange={(e) => setNewConcern((p) => ({ ...p, title: e.target.value }))}
                   />
-                </div>
-
-                <div className="form-group">
-                  <label>Category</label>
+                </Field>
+                <Field id="cc-category" label="Category" className="ui:sm:col-span-2">
                   <select
+                    id="cc-category"
+                    className={fieldClass}
                     value={newConcern.category}
-                    onChange={(e) =>
-                      setNewConcern((p) => ({ ...p, category: e.target.value }))
-                    }
+                    onChange={(e) => setNewConcern((p) => ({ ...p, category: e.target.value }))}
                   >
                     <option value="">Select category</option>
                     <option value="HR">HR</option>
@@ -704,157 +646,135 @@ export default function TraineeChat() {
                     <option value="Training">Training</option>
                     <option value="General">General</option>
                   </select>
-                </div>
-
-                <div className="form-group">
-                  <label>Priority</label>
+                </Field>
+                <Field id="cc-priority" label="Priority">
                   <select
+                    id="cc-priority"
+                    className={fieldClass}
                     value={newConcern.priority}
-                    onChange={(e) =>
-                      setNewConcern((p) => ({ ...p, priority: e.target.value }))
-                    }
+                    onChange={(e) => setNewConcern((p) => ({ ...p, priority: e.target.value }))}
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
                     <option value="high">High</option>
                   </select>
-                </div>
+                </Field>
               </div>
 
-              <div className="form-group">
-                <label>Write your concern</label>
+              <Field id="cc-desc" label="Write your concern">
                 <textarea
+                  id="cc-desc"
                   rows={3}
+                  className={textareaClass}
                   placeholder="Describe your concern"
                   value={newConcern.description}
-                  onChange={(e) =>
-                    setNewConcern((p) => ({
-                      ...p,
-                      description: e.target.value,
-                    }))
-                  }
+                  onChange={(e) => setNewConcern((p) => ({ ...p, description: e.target.value }))}
                 />
-              </div>
+              </Field>
 
-              {/* <div className="form-group">
-                <label>Attachment (optional)</label>
-                <input
-                  type="file"
-                  onChange={(e) =>
-                    setNewConcern((p) => ({
-                      ...p,
-                      attachment: e.target.files[0],
-                    }))
-                  }
-                />
-              </div> */}
-
-              <div className="actions">
-                <button className="btn-primary" onClick={handleCreateConcern}>
+              <div>
+                <UiButton variant="primary" onClick={handleCreateConcern}>
                   Submit Concern
-                </button>
+                </UiButton>
               </div>
             </div>
+          </Panel>
 
-            <hr />
-
+          <Panel title="Your Raised Concerns">
             {/* Concern List */}
-            <h4>Your Raised Concerns</h4>
             {cloading ? (
-              <div className="loading-state">Loading concerns...</div>
+              <div className="ui:flex ui:flex-col ui:gap-2 ui:p-4" role="status" aria-label="Loading concerns...">
+                <Skeleton className="ui:h-14" />
+                <Skeleton className="ui:h-14" />
+              </div>
             ) : concerns.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-emoji">📬</div>
-                <p>No concerns raised yet.</p>
-              </div>
+              <PaneMessage icon={Inbox} title="No concerns raised yet." />
             ) : (
-              <div className="concern-list">
+              <ul aria-label="Your raised concerns">
                 {concerns.map((c) => (
-                  <div
-                    key={c.id}
-                    className={`concern-card ${
-                      selectedConcern?.id === c.id ? "active" : ""
-                    }`}
-                    onClick={() => setSelectedConcern(c)}
-                  >
-                    <div className="concern-top">
-                      <div className="concern-title">{c.title}</div>
-                      <div className="chip">{c.status.toUpperCase()}</div>
-                    </div>
-                    <div className="concern-meta">
-                      {c.category} • {timeAgo(c.created_at)} •{" "}
-                      <span className="priority-chip">{c.priority}</span>
-                    </div>
-                  </div>
+                  <li key={c.id} className="ui:border-b ui:border-line ui:last:border-b-0">
+                    <button
+                      type="button"
+                      aria-current={selectedConcern?.id === c.id ? "true" : undefined}
+                      onClick={() => setSelectedConcern(c)}
+                      className={`ui:block ui:w-full ui:px-5 ui:py-3 ui:text-left ui:transition-colors ${
+                        selectedConcern?.id === c.id ? "ui:bg-primary-soft" : "ui:hover:bg-hover"
+                      }`}
+                    >
+                      <span className="ui:flex ui:items-start ui:justify-between ui:gap-3">
+                        <span className="ui:min-w-0 ui:break-words ui:text-[14px] ui:font-semibold ui:text-fg">{c.title}</span>
+                        <Badge tone={concernTone(c.status)}>{c.status.toUpperCase()}</Badge>
+                      </span>
+                      <span className="ui:mt-1 ui:flex ui:flex-wrap ui:items-center ui:gap-x-1.5 ui:text-[12.5px] ui:text-muted">
+                        {c.category} • {timeAgo(c.created_at)} •{" "}
+                        <Badge tone={priorityTone(c.priority)} className="ui:capitalize">{c.priority}</Badge>
+                      </span>
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
 
             {/* Selected Concern Detail */}
             {selectedConcern && (
-            <div className="concern-detail">
-              <div className="concern-detail-header">
-                <button
-                  className="btn-back-inline"
-                  onClick={() => setSelectedConcern(null)}
-                >
-                  ← Back to list
-                </button>
+              <div className="ui:border-t ui:border-line ui:bg-subtle ui:p-5">
+                <div className="ui:flex ui:flex-wrap ui:items-start ui:gap-3">
+                  <UiButton size="sm" variant="ghost" className="ui:-ml-2" onClick={() => setSelectedConcern(null)}>
+                    <ArrowLeft size={14} aria-hidden="true" /> Back to list
+                  </UiButton>
+                  <h4 className="ui:min-w-0 ui:flex-1 ui:break-words ui:text-[15px] ui:font-semibold ui:text-fg">
+                    #{selectedConcern.id} — {selectedConcern.title}
+                  </h4>
+                  <Badge tone={concernTone(selectedConcern.status)}>
+                    {selectedConcern.status?.toUpperCase?.() || "OPEN"}
+                  </Badge>
+                </div>
 
-                <h5>
-                  #{selectedConcern.id} — {selectedConcern.title}
-                </h5>
+                <p className="ui:mt-3 ui:whitespace-pre-line ui:text-[14px] ui:text-fg">{selectedConcern.description}</p>
 
-                <span className={`chip status-${selectedConcern.status?.toLowerCase?.()}`}>
-                  {selectedConcern.status?.toUpperCase?.() || "OPEN"}
-                </span>
-              </div>
-
-              <p>{selectedConcern.description}</p>
-
-              {selectedConcern.attachment && (
-                <a href={mediaUrl(selectedConcern.attachment)} target="_blank" rel="noreferrer">
-                  View Attachment
-                </a>
-              )}
-
-              <h6>Comments</h6>
-              <div className="comments-box">
-                {selectedConcern.comments?.length ? (
-                  selectedConcern.comments.map((c) => (
-                    <div key={c.id} className="comment-item">
-                      <b>{c.author_username}:</b> {c.message}
-                    </div>
-                  ))
-                ) : (
-                  <div className="empty-state">No comments yet.</div>
+                {selectedConcern.attachment && (
+                  <a
+                    href={mediaUrl(selectedConcern.attachment)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ui:mt-2 ui:inline-flex ui:items-center ui:gap-1.5 ui:text-[13px] ui:font-medium ui:text-primary-text"
+                  >
+                    <Paperclip size={13} aria-hidden="true" /> View Attachment
+                  </a>
                 )}
-              </div>
 
-              <div className="reply-box mt-3">
-                <input
-                  type="text"
-                  placeholder="Add a comment..."
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                />
-                <button className="btn-outline" onClick={() => handleAddComment(selectedConcern.id)}>
-                  Send
-                </button>
+                <h5 className="ui:mb-2 ui:mt-4 ui:text-[13px] ui:font-semibold ui:text-fg">Comments</h5>
+                <div className="ui:flex ui:flex-col ui:gap-2">
+                  {selectedConcern.comments?.length ? (
+                    selectedConcern.comments.map((c) => (
+                      <div key={c.id} className="ui:rounded-control ui:border ui:border-line ui:bg-surface ui:px-3 ui:py-2 ui:text-[13.5px] ui:text-fg">
+                        <b>{c.author_username}:</b> {c.message}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="ui:text-[13px] ui:text-muted">No comments yet.</p>
+                  )}
+                </div>
+
+                <div className="ui:mt-3 ui:flex ui:gap-2">
+                  <label htmlFor="cc-comment" className="ui:sr-only">Add a comment</label>
+                  <input
+                    id="cc-comment"
+                    type="text"
+                    className={fieldClass}
+                    placeholder="Add a comment..."
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                  />
+                  <UiButton className="ui:h-10 ui:shrink-0" onClick={() => handleAddComment(selectedConcern.id)}>
+                    Send
+                  </UiButton>
+                </div>
               </div>
-            </div>
-          )}
-            <div className="concern-back">
-              <button
-                className="btn-back btn-back-inline"
-                onClick={() => setActiveSection(null)}
-              >
-                ← Back to Options
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+            )}
+          </Panel>
+        </div>
+      )}
     </div>
   );
 }

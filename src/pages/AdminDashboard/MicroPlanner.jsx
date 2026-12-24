@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Modal, Button, Form, Spinner, Row, Col } from "react-bootstrap";
+import { Modal, Button, Form, Row, Col } from "react-bootstrap";
 import {
   fetchMicroPlanner,
   addMicroPlanner,
@@ -7,6 +7,11 @@ import {
   fetchDepartments,
 } from "../../api/adminAPIservice";
 import '../../utils/css/Admin CSS/Microplanner.css';
+import { Plus, Pencil } from "lucide-react";
+import { PageHeader, Panel, Button as UiButton } from "../../components/ui";
+import {
+  PlannerToolbar, FilterSelect, PlannerTable, EmptyRow, PlannerLoading, PlannerError, DayModules, ModeBadge, tdClass,
+} from "../../components/planner/PlannerParts";
 
 const MicroPlanner = () => {
   const [planners, setPlanners] = useState([]);
@@ -149,111 +154,76 @@ const MicroPlanner = () => {
   );
 
   return (
-    <div className="macro-planner">
-      <div className="d-flex justify-content-between align-items-center mb-4 header">
-              <h2 className="fw-bold text-white">
-                <i className="bi bi-calendar-check" style={{ color: "#FFFFFF" }}></i> Planner
-              </h2>
-      
-              <div className="d-flex gap-2">
-                <Form.Select
-                    className="mp-select"
-                    onChange={(e) => setSelectedDepartment(e.target.value)}
-                    value={selectedDepartment}
-                    aria-label="Filter by Department"
-                  >
-                    <option value="">All Departments</option>
-                    {departments.map((dept) => (
-                      <option key={dept.value} value={dept.value}>{dept.label}</option>
-                    ))}
-                </Form.Select>
-                
-                <Button
-                  variant="info micro-btn"
-                  onClick={() => handleShowModal()}
-                  className="shadow-sm"
-                >
-                  <i className="bi bi-plus-circle me-2"></i>Add Planner
-                </Button>
-              </div>
-      </div>
+    <div className="ui-scope">
+      <PageHeader
+        title="Planner"
+        description="Weekly plan of days, modules and sessions."
+        actions={
+          <UiButton variant="primary" onClick={() => handleShowModal()}>
+            <Plus size={16} aria-hidden="true" /> Add Planner
+          </UiButton>
+        }
+      />
 
-      {loading ? (
-        <div className="text-center my-5">
-          <Spinner animation="border" variant="success" />
-        </div>
-      ) : error ? (
-        <p className="text-danger text-center">{error}</p>
-      ) : (
-        <div className="table-responsive">
-          <table className="micro-planner-table table table-bordered table-hover align-middle shadow-sm">
-            <thead className="custom-header">
-              <tr>
-                <th>Month</th>
-                <th>
-                  <div className="d-flex flex-column">
-                    <span>Week</span>
-                    <Form.Select
-                      className="form-select form-select-sm mt-1"
-                      onChange={(e) => setSelectedWeek(e.target.value)}
-                      value={selectedWeek}
-                      style={{ fontSize: '0.875rem', padding: '0.25rem 0.5rem' }}
-                    >
-                      <option value="">All Weeks</option>
-                      {weekOptions.map((week) => (
-                        <option key={week} value={week}>
-                          {week}
-                        </option>
-                      ))}
-                    </Form.Select>
-                  </div>
-                </th>
-                <th>Days & Modules</th>
-                <th>Department</th>
-                <th>Sessions</th>
-                <th>Mode</th>
-                <th>Modify</th>
-              </tr>
-            </thead>
-            <tbody>
+      <Panel>
+        {loading ? (
+          <PlannerLoading />
+        ) : error ? (
+          <PlannerError>{error}</PlannerError>
+        ) : (
+          <>
+            <PlannerToolbar count={filteredPlanners.length}>
+              <FilterSelect
+                id="planner-department"
+                label="Department"
+                onChange={(e) => setSelectedDepartment(e.target.value)}
+                value={selectedDepartment}
+                aria-label="Filter by Department"
+              >
+                <option value="">All Departments</option>
+                {departments.map((dept) => (
+                  <option key={dept.value} value={dept.value}>{dept.label}</option>
+                ))}
+              </FilterSelect>
+              <FilterSelect id="planner-week" label="Week" onChange={(e) => setSelectedWeek(e.target.value)} value={selectedWeek}>
+                <option value="">All Weeks</option>
+                {weekOptions.map((week) => (
+                  <option key={week} value={week}>
+                    {week}
+                  </option>
+                ))}
+              </FilterSelect>
+            </PlannerToolbar>
+            <PlannerTable label="Planner" headers={["Month", "Week", "Days & Modules", "Department", "Sessions", "Mode", "Modify"]}>
               {filteredPlanners.length > 0 ? (
                 filteredPlanners.map((planner) => {
                   const days = planner.days ? planner.days.split(",").map((d) => d.trim()) : [];
                   const modules = Array.isArray(planner.name_of_topic) ? planner.name_of_topic : [];
-                  const dayModuleList = days.map((day, index) => `${day}: ${modules[index] || "N/A"}`).join(", ");
                   return (
                     <tr key={planner.id}>
-                      <td>{planner.month}</td>
-                      <td>{planner.week}</td>
-                      <td>{dayModuleList || "N/A"}</td>
-                      <td>{planner.department}</td>
-                      <td>{planner.no_of_sessions}</td>
-                      <td>{planner.mode}</td>
-                      <td>
-                        <Button
-                          variant="outline-success"
-                          size="sm"
-                          onClick={() => handleShowModal(planner)}
-                        >
-                          <i className="bi bi-pencil"></i> Edit
-                        </Button>
+                      <td className={tdClass}>{planner.month}</td>
+                      <td className={`${tdClass} ui:whitespace-nowrap`}>{planner.week}</td>
+                      <td className={`${tdClass} ui:min-w-[240px]`}><DayModules days={days} modules={modules} /></td>
+                      <td className={tdClass}>{planner.department}</td>
+                      <td className={`${tdClass} ui-num`}>{planner.no_of_sessions}</td>
+                      <td className={tdClass}><ModeBadge mode={planner.mode} /></td>
+                      <td className={tdClass}>
+                        <UiButton size="sm" onClick={() => handleShowModal(planner)} aria-label={`Edit ${planner.week || "planner"} entry`}>
+                          <Pencil size={14} aria-hidden="true" /> Edit
+                        </UiButton>
                       </td>
                     </tr>
                   );
                 })
               ) : (
-                <tr>
-                  <td colSpan="7" className="text-center text-muted">
-                    No Microplanner found for selected week.
-                  </td>
-                </tr>
+                <EmptyRow colSpan={7}>No Microplanner found for selected week.</EmptyRow>
               )}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </PlannerTable>
+          </>
+        )}
+      </Panel>
 
-      <Modal show={showModal} onHide={handleCloseModal} centered className="microplanner-modal">
+      <Modal show={showModal} onHide={handleCloseModal} centered className="microplanner-modal ui-modal">
         <Modal.Header closeButton>
           <Modal.Title>
             {currentPlanner ? "Modify MicroPlanner" : "Add MicroPlanner"}

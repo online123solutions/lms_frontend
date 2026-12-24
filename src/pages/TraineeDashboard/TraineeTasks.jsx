@@ -10,6 +10,10 @@ import {
   startAssignment
 } from "../../api/traineeAPIservice";
 import "../../utils/css/Trainer CSS/trainernotification.css"; // reuse grid/card styles
+import { FileCheck2, FileText, Paperclip, Play, Upload } from "lucide-react";
+import { PageHeader, Panel, Badge, Button as UiButton, InlineError } from "../../components/ui";
+import { SearchField, FilterSelect } from "../../components/ui/DataTable";
+import { NotifyGrid, NotifyCard, NotifyLoading, NotifyEmpty } from "../../components/notify/NotifyParts";
 
 const timeAgo = (iso) => {
   if (!iso) return "";
@@ -150,145 +154,144 @@ export default function TraineeTasks() {
     }
   };
 
+  const fileLink =
+    "ui:inline-flex ui:items-center ui:gap-1.5 ui:text-[13px] ui:font-medium ui:text-primary-text ui:no-underline ui:hover:underline";
+
   return (
-    <div className="tn-wrap">
-      <div className="tn-header">
-        <div className="d-flex gap-2 align-items-center">
-          <Form.Select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            style={{ width: 180 }}
-          >
+    <div className="ui-scope">
+      <PageHeader
+        title="Tasks"
+        description="Your task submissions and the tasks your trainer has assigned."
+        actions={
+          <UiButton variant="primary" onClick={() => setShow(true)}>
+            <Upload size={15} aria-hidden="true" /> New Submission
+          </UiButton>
+        }
+      />
+
+      <Panel title="My Submissions" bodyClassName="ui:p-4">
+        <div className="ui:mb-4 ui:flex ui:flex-wrap ui:items-end ui:gap-3">
+          <FilterSelect id="tt-status" label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">All statuses</option>
             <option value="submitted">Submitted</option>
             <option value="reviewed">Reviewed</option>
-          </Form.Select>
-          <Form.Control
-            style={{ width: 220 }}
+          </FilterSelect>
+          <SearchField
+            id="tt-dept"
+            label="Department"
             placeholder="Filter by department"
             value={deptFilter}
             onChange={(e) => setDeptFilter(e.target.value)}
           />
         </div>
-        <Button className="tn-send-btn" onClick={() => setShow(true)}>
-          New Submission
-        </Button>
-      </div>
 
-      {err && <div className="tn-alert tn-alert-error">{String(err)}</div>}
+        {err && <div className="ui:mb-3 ui:rounded-control ui:border ui:border-line"><InlineError>{String(err)}</InlineError></div>}
 
-      {loading ? (
-        <div className="tn-grid">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="tn-card skeleton" />
-          ))}
-        </div>
-      ) : items.length === 0 ? (
-        <div className="tn-empty">
-          <div className="emoji">📭</div>
-          <div>No submissions yet.</div>
-        </div>
-      ) : (
-        <>
-          <div className="tn-grid">
-            {items.map((s) => (
-              <div key={s.id} className="tn-card">
-                <div className="tn-card-top">
-                  <div className="tn-title">
-                    {s.department || "No department"}
-                  </div>
-                  <div className="tn-when">{timeAgo(s.submitted_at)}</div>
-                </div>
-
-                {s.text && <div className="tn-body">{s.text}</div>}
-
-                <div className="tn-chips">
-                  <span className={`chip ${s.status === "reviewed" ? "chip-read" : "chip-unread"}`}>
-                    {s.status === "reviewed" ? "Reviewed" : "Submitted"}
-                  </span>
-                  {s.marks !== null && s.marks !== undefined && (
-                    <span className="chip chip-type">Marks: {s.marks}</span>
+        {loading ? (
+          <NotifyLoading />
+        ) : items.length === 0 ? (
+          <NotifyEmpty>No submissions yet.</NotifyEmpty>
+        ) : (
+          <>
+            <NotifyGrid>
+              {items.map((s) => (
+                <NotifyCard
+                  key={s.id}
+                  subject={s.department || "No department"}
+                  when={timeAgo(s.submitted_at)}
+                  message={s.text}
+                  meta={
+                    <>
+                      <Badge tone={s.status === "reviewed" ? "success" : "warning"}>
+                        {s.status === "reviewed" ? "Reviewed" : "Submitted"}
+                      </Badge>
+                      {s.marks !== null && s.marks !== undefined && (
+                        <Badge tone="primary">Marks: {s.marks}</Badge>
+                      )}
+                    </>
+                  }
+                >
+                  {(s.file || s.review_file) && (
+                    <div className="ui:mt-2.5 ui:flex ui:flex-col ui:gap-1">
+                      {s.file && (
+                        <a href={mediaUrl(s.file)} target="_blank" rel="noreferrer" className={fileLink}>
+                          <FileText size={13} aria-hidden="true" /> View submitted file
+                        </a>
+                      )}
+                      {s.review_file && (
+                        <a href={mediaUrl(s.review_file)} target="_blank" rel="noreferrer" className={fileLink}>
+                          <FileCheck2 size={13} aria-hidden="true" /> View review file
+                        </a>
+                      )}
+                    </div>
                   )}
-                </div>
-
-                <div className="tn-link d-flex flex-column">
-                  {s.file && (
-                    <a href={mediaUrl(s.file)} target="_blank" rel="noreferrer">
-                      View submitted file
-                    </a>
+                  {s.feedback && (
+                    <p className="ui:mt-2.5 ui:rounded-control ui:bg-subtle ui:px-3 ui:py-2 ui:text-[13px] ui:text-fg">
+                      <b>Feedback:</b> {s.feedback}
+                    </p>
                   )}
-                  {s.review_file && (
-                    <a href={mediaUrl(s.review_file)} target="_blank" rel="noreferrer">
-                      View review file
-                    </a>
-                  )}
-                </div>
+                </NotifyCard>
+              ))}
+            </NotifyGrid>
 
-                {s.feedback && (
-                  <div className="tn-body" style={{ marginTop: 8 }}>
-                    <b>Feedback:</b> {s.feedback}
+            {/* Simplified pager since no pagination */}
+            <p className="ui:mt-4 ui:text-[12.5px] ui:text-muted">
+              Showing {items.length} of {count}
+            </p>
+          </>
+        )}
+      </Panel>
+
+      <Panel title="Tasks Assigned to You" className="ui:mt-4" bodyClassName="ui:p-4">
+        {aerr && <div className="ui:mb-3 ui:rounded-control ui:border ui:border-line"><InlineError>{String(aerr)}</InlineError></div>}
+        {aload ? (
+          <NotifyLoading />
+        ) : assignments.length === 0 ? (
+          <NotifyEmpty>No tasks assigned.</NotifyEmpty>
+        ) : (
+          <NotifyGrid>
+            {assignments.map((a) => (
+              <NotifyCard
+                key={a.id}
+                subject={a.title}
+                when={a.due_at ? timeAgo(a.due_at) : "No due date"}
+                message={a.instructions}
+                meta={
+                  <>
+                    <Badge tone={a.status === "assigned" ? "warning" : "primary"}>{a.status}</Badge>
+                    {a.priority && <Badge>{a.priority}</Badge>}
+                    {a.max_marks != null && <Badge>Max: {a.max_marks}</Badge>}
+                  </>
+                }
+              >
+                {a.status === "assigned" && (
+                  <div className="ui:mt-3">
+                    <UiButton
+                      size="sm"
+                      onClick={async () => {
+                        const { success } = await startAssignment(a.id);
+                        if (success) loadAssignments();
+                      }}
+                    >
+                      <Play size={13} aria-hidden="true" /> Mark Started
+                    </UiButton>
                   </div>
                 )}
-              </div>
+                {/* Suggestion: after trainee submits, you can show an "Attach Last Submission" button */}
+                {a.attachment && (
+                  <div className="ui:mt-2.5">
+                    <a href={mediaUrl(a.attachment)} target="_blank" rel="noreferrer" className={fileLink}>
+                      <Paperclip size={13} aria-hidden="true" /> View attachment
+                    </a>
+                  </div>
+                )}
+              </NotifyCard>
             ))}
-          </div>
-
-          {/* Simplified pager since no pagination */}
-          <div className="tn-pager">
-            <span className="tn-count">
-              Showing {items.length} of {count}
-            </span>
-          </div>
-        </>
-      )}
-
-      <h5 className="mb-2">Tasks Assigned to You</h5>
-{aerr && <div className="tn-alert tn-alert-error">{String(aerr)}</div>}
-{aload ? (
-  <div className="tn-grid">{Array.from({ length: 3 }).map((_,i)=><div key={i} className="tn-card skeleton" />)}</div>
-) : assignments.length === 0 ? (
-  <div className="tn-empty"><div className="emoji">📝</div><div>No tasks assigned.</div></div>
-) : (
-  <div className="tn-grid">
-    {assignments.map(a => (
-      <div key={a.id} className="tn-card">
-        <div className="tn-card-top">
-          <div className="tn-title">{a.title}</div>
-          <div className="tn-when">{a.due_at ? timeAgo(a.due_at) : "No due date"}</div>
-        </div>
-
-        {a.instructions && <div className="tn-body">{a.instructions}</div>}
-
-        <div className="tn-chips">
-          <span className="chip">{a.status}</span>
-          {a.priority && <span className="chip chip-type">{a.priority}</span>}
-          {a.max_marks != null && <span className="chip chip-type">Max: {a.max_marks}</span>}
-        </div>
-
-        <div className="d-flex gap-2 mt-2">
-          {a.status === "assigned" && (
-            <Button size="sm" variant="outline-primary" onClick={async () => {
-              const { success } = await startAssignment(a.id);
-              if (success) loadAssignments();
-            }}>
-              Mark Started
-            </Button>
-          )}
-          {/* Suggestion: after trainee submits, you can show an "Attach Last Submission" button */}
-        </div>
-
-        {a.attachment && (
-          <div className="mt-2">
-            <a href={mediaUrl(a.attachment)} target="_blank" rel="noreferrer">View attachment</a>
-          </div>
+          </NotifyGrid>
         )}
-      </div>
-    ))}
-  </div>
-)}
+      </Panel>
 
-
-      <Modal show={show} onHide={close} size="lg" centered>
+      <Modal show={show} onHide={close} size="lg" centered className="ui-modal">
         <Modal.Header closeButton>
           <Modal.Title>Submit Task</Modal.Title>
         </Modal.Header>

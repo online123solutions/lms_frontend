@@ -1,4 +1,5 @@
 import PropTypes from "prop-types";
+import { Panel } from "../../components/ui";
 
 const formatDate = (iso) => {
   if (!iso) return "";
@@ -17,27 +18,18 @@ export default function UpdatesCard({ data }) {
   ];
 
   return (
-    <div className="updates-card" style={{
-      background:"#fff",
-      padding:"16px 18px",
-      borderRadius:"14px",
-      boxShadow:"0 6px 18px rgba(0,0,0,.06)",
-      marginTop:"0",
-      maxHeight:"420px",
-      overflowY:"auto"
-    }}>
-      <h3 style={{ color:"#333", marginBottom:"12px" }}>Latest Updates</h3>
-      <ul>
+    <Panel title="Latest Updates">
+      <ul className="ui-scroll ui:max-h-[420px] ui:divide-y ui:divide-line ui:overflow-y-auto">
         {updates.map((update, index) => (
-          <li key={index} style={{ color:"black" }}>
-            <strong style={{ fontSize:"14px"}}>{update.type}:</strong> {update.message} <br />
-            <span style={{ fontSize:"14px", color:"#6b7280" }}>
-              Ends on: {formatDate(update.endDate)}
-            </span>
+          <li key={index} className="ui:px-5 ui:py-3.5">
+            <p className="ui:text-[13.5px] ui:leading-snug ui:text-fg">
+              <strong className="ui:font-semibold">{update.type}:</strong> {update.message}
+            </p>
+            <span className="ui:mt-1 ui:block ui:text-[12px] ui:text-muted">Ends on: {formatDate(update.endDate)}</span>
           </li>
         ))}
       </ul>
-    </div>
+    </Panel>
   );
 }
 

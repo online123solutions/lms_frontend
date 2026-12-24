@@ -1,7 +1,10 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import AppShell from "../../components/layout/AppShell";
+import SopLibrary from "../../components/sop/SopLibrary";
 import PropTypes from "prop-types";
-import Card from "../../UIcomponents/dashboard/card";
+import "../../utils/css/cards.css"; // legacy global styles other screens rely on
+import SubjectGrid from "../../components/course/SubjectGrid";
 import {
   fetchEmployeeDashboard,
   mediaUrl,
@@ -12,8 +15,6 @@ import {
 import { logout, changePassword } from "../../api/apiservice";
 import "../../utils/css/sidebar.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
-import Loader from "../../UIcomponents/dashboard/loader";
-import HamButton from "../../Components/Hamburger";
 import QuizComponent from "./QuizComponent";
 import QueryChat from "./EmployeeChat";
 import ProfileCard from "./Profilecard";
@@ -24,7 +25,6 @@ import MicroPlanner from "./MicroPlanner";
 import EmployeeNotificationsPage from "./EmployeeNotification";
 import { Dropdown, Form, Button, Modal, InputGroup } from "react-bootstrap";
 import EmployeeProgress from "./EmployeeProgress";
-import logoS1 from "../../assets/sol_logo.png";
 
 /* ---------------- MENU, in parity with other dashboards ---------------- */
 const MENU = [
@@ -55,7 +55,6 @@ const EmployeeDashboard = () => {
   // sidebar layout (aligned with Trainer/Trainee)
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // mobile
-  const [showDropdown, setShowDropdown] = useState(false);
 
   // unread badge
   const [unreadCount, setUnreadCount] = useState(0);
@@ -271,45 +270,6 @@ const EmployeeDashboard = () => {
   };
 
   // ---- renderers -------------------------------------------------
-  const renderSOPItem = (sop) => (
-    <div key={sop.id} style={{ background: "#fff", borderRadius: 12, boxShadow: "0 1px 4px rgba(0,0,0,.08)", padding: 16, display: "grid", gap: 6 }}>
-      <div style={{ fontWeight: 700 }}>{sop.title}</div>
-      {sop.note && <div style={{ opacity: 0.8, fontSize: 14 }}>{sop.note}</div>}
-      <div style={{ fontSize: 12, opacity: 0.7 }}>
-        {sop.department ? <>Dept: {sop.department} · </> : null}
-        {sop.target_role ? <>Role: {sop.target_role}</> : null}
-        {sop.created_at ? <> · {new Date(sop.created_at).toLocaleString()}</> : null}
-      </div>
-      {sop.file && (
-        <div style={{ marginTop: 6 }}>
-          <a href={mediaUrl ? mediaUrl(sop.file) : sop.file} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
-            View PDF
-          </a>
-        </div>
-      )}
-    </div>
-  );
-
-  const renderLibraryItem = (item) => (
-    <div key={item.id} style={{ background: "#fff", borderRadius: 12, boxShadow: "0 1px 4px rgba(0,0,0,.08)", padding: 16, display: "grid", gap: 6 }}>
-      <div style={{ fontWeight: 700 }}>{item.title}</div>
-      {item.note && <div style={{ opacity: 0.8, fontSize: 14 }}>{item.note}</div>}
-      <div style={{ fontSize: 12, opacity: 0.7 }}>
-        {item.department ? <>Dept: {item.department} · </> : null}
-        {item.target_role ? <>Role: {item.target_role}</> : null}
-        {Array.isArray(item.tags) && item.tags.length ? <> · Tags: {item.tags.join(", ")}</> : null}
-        {item.created_at ? <> · {new Date(item.created_at).toLocaleString()}</> : null}
-      </div>
-      {item.file && (
-        <div style={{ marginTop: 6 }}>
-          <a href={mediaUrl ? mediaUrl(item.file) : item.file} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
-            View File
-          </a>
-        </div>
-      )}
-    </div>
-  );
-
   const renderContent = () => {
     switch (activeContent) {
       case "dashboard":
@@ -324,27 +284,11 @@ const EmployeeDashboard = () => {
         );
       case "subjects":
         return (
-          <div className="subject-cards-container">
-            {data?.subjects?.length > 0 ? (
-              data.subjects.map((subject) => (
-                <div key={subject.id} className="subject-card">
-                  <Link
-                    to={`/learning/${subject.slug}`}
-                    onClick={(e) => {
-                      if (!subject.slug) {
-                        e.preventDefault();
-                        setError("Subject slug is missing.");
-                      }
-                    }}
-                  >
-                    <Card title={subject.name} image={mediaUrl(subject.image)} />
-                  </Link>
-                </div>
-              ))
-            ) : (
-              "No subjects available."
-            )}
-          </div>
+          <SubjectGrid
+            subjects={data?.subjects || []}
+            imageFor={(subject) => mediaUrl(subject.image)}
+            onMissingSlug={() => setError("Subject slug is missing.")}
+          />
         );
       case "quizzes":
         return <QuizComponent setActiveContent={setActiveContent} />;
@@ -360,54 +304,20 @@ const EmployeeDashboard = () => {
         return <EmployeeLoginActivity />;
       case "notifications":
         return <EmployeeNotificationsPage onRefreshBadge={reloadBadge} />;
-      case "sops": {
+      case "sops":
         return (
-          <div className="sop-page" style={{ padding: 16 }} >
-            <div style={{ display: "flex", gap: 8, marginBottom: 16, alignItems: "center", flexWrap: "wrap" }}>
-              <div className="segmented" role="tablist" aria-label="SOPs and Library">
-                <button
-                  type="button"
-                  className={`seg-btn ${sopsTab === "sops" ? "active" : ""}`}
-                  role="tab"
-                  aria-selected={sopsTab === "sops"}
-                  onClick={() => { setSopsTab("sops"); localStorage.setItem("sopsTab", "sops"); }}
-                >
-                  SOPs
-                </button>
-                <button
-                  type="button"
-                  className={`seg-btn ${sopsTab === "library" ? "active" : ""}`}
-                  role="tab"
-                  aria-selected={sopsTab === "library"}
-                  onClick={() => { setSopsTab("library"); localStorage.setItem("sopsTab", "library"); }}
-                >
-                  Standard Library
-                </button>
-              </div>
-            </div>
-
-            {sopsTab === "sops" ? (
-              sopsLoading ? (
-                <Loader />
-              ) : sopsError ? (
-                <div style={{ padding: 16, color: "crimson" }}>{sopsError}</div>
-              ) : !sops?.length ? (
-                <div style={{ padding: 16 }}>No SOPs assigned to you yet.</div>
-              ) : (
-                <div style={{ display: "grid", gap: 12 }}>{sops.map(renderSOPItem)}</div>
-              )
-            ) : libraryLoading ? (
-              <Loader />
-            ) : libraryError ? (
-              <div style={{ padding: 16, color: "crimson" }}>{libraryError}</div>
-            ) : !library?.length ? (
-              <div style={{ padding: 16 }}>No items available in the Standard Library for your role.</div>
-            ) : (
-              <div style={{ display: "grid", gap: 12 }}>{library.map(renderLibraryItem)}</div>
-            )}
-          </div>
+          <SopLibrary
+            sopsTab={sopsTab}
+            onTabChange={(tab) => { setSopsTab(tab); localStorage.setItem("sopsTab", tab); }}
+            sops={sops}
+            sopsLoading={sopsLoading}
+            sopsError={sopsError}
+            library={library}
+            libraryLoading={libraryLoading}
+            libraryError={libraryError}
+            mediaUrl={mediaUrl}
+          />
         );
-      }
       case "progress":
         return <EmployeeProgress />;
       default:
@@ -415,192 +325,42 @@ const EmployeeDashboard = () => {
     }
   };
 
-  // ----- Layout parity with Trainer/Trainee -----
-  const sidebarWidth = isCollapsed ? 60 : 280;
-  // Updated: Mobile uses transform transition; desktop uses width
-  const sidebarTransition = isMobile ? "transform 0.25s ease" : "width 0.4s ease-in-out";
 
-  if (loading) return <Loader />;
-  if (error) return <div style={{ padding: 20 }}>{error}</div>;
+  const handleMenuSelect = (key) => {
+    if (key === "sops") setSopsTab("sops");
+    setActiveContent(key);
+    localStorage.setItem("activeContent", key);
+    if (isMobile && isSidebarOpen) {
+      setTimeout(() => setIsSidebarOpen(false), 150);
+    }
+  };
+
+  const handleProfile = () => navigate("/profile");
 
   return (
-    <div className="dashboard">
-      {/* Mobile hamburger */}
-      <div className="mobile-sidebar-toggle" aria-hidden={isSidebarOpen}>
-        <HamButton onClick={() => setIsSidebarOpen(true)} aria-label="Open sidebar" />
-      </div>
-
-      {/* Mobile backdrop */}
-      <div
-        className={`mobile-backdrop ${isSidebarOpen ? "show" : ""}`}
-        onClick={() => setIsSidebarOpen(false)}
-        role="button"
-        aria-label="Close sidebar backdrop"
-        tabIndex={-1}
-      />
-
-      {/* Updated: Sidebar styles for consistent width/animation */}
-      <aside
-        className={`sidebar ${isCollapsed ? "collapsed" : ""} ${isSidebarOpen ? "open" : ""}`}
-        aria-label="Main navigation"
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          width: sidebarWidth,  // Always full width; slide handles visibility
-          height: "100vh",
-          display: "flex",
-          flexDirection: "column",
-          zIndex: 2000,
-          transition: sidebarTransition,  // Mobile: transform; Desktop: width
-          overflow: "hidden",
-          paddingTop: 16,  // Consistent with CSS
-          margin: 10,
-          backgroundColor: "#393939",  // Inline for reliability
-        }}
+    <>
+      <AppShell
+        roleLabel="Employee"
+        menu={MENU}
+        activeKey={activeContent}
+        onSelect={handleMenuSelect}
+        badges={{ notifications: unreadCount }}
+        user={{ name, subtitle: "Employee" }}
+        onProfile={handleProfile}
+        onChangePassword={() => setShowChangePasswordModal(true)}
+        onLogout={handleLogout}
+        collapsed={isCollapsed}
+        onToggleCollapse={() => setIsCollapsed((v) => !v)}
+        mobileOpen={isSidebarOpen}
+        onMobileOpenChange={setIsSidebarOpen}
+        isMobile={isMobile}
+        helpKey="sops"
+        extraTitles={{ profile: "Profile" }}
+        loading={loading}
+        error={error}
       >
-        {/* Brand */}
-        <div
-          className="sidebar-header brand"
-          title={name ? `Logged in as ${name}` : ""}
-          style={{ background: "transparent", border: "none", padding: "0px 0 0 0", marginTop: 0, flexShrink: 0 }}
-        >
-          <div className="profile-chip" style={{ margin: 0, padding: 0 }}>
-            {!isCollapsed ? (
-              <img
-                src={logoS1}
-                alt="Steel Study"
-                className="sidebar-logo"
-              />
-            ) : (
-              <img
-                src={logoS1}
-                alt="Steel Study"
-                className="sidebar-logo"
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="sidebar-sep" style={{ flexShrink: 0 }} />
-
-        {/* Menu */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "10px 0" }}>
-          {MENU.map((item) => (
-            <div
-              key={item.key}
-              className={`sidebar-item ${activeContent === item.key ? "active" : ""}`}
-              onClick={() => {
-                if (item.key === "sops") setSopsTab("sops");
-                const newContent = item.key;
-                setActiveContent(newContent);
-                localStorage.setItem("activeContent", newContent);
-                // Updated: Delay close in mobile to allow content switch to render
-                if (isMobile && isSidebarOpen) {
-                  setTimeout(() => setIsSidebarOpen(false), 150);
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  if (item.key === "sops") setSopsTab("sops");
-                  const newContent = item.key;
-                  setActiveContent(newContent);
-                  localStorage.setItem("activeContent", newContent);
-                  if (isMobile && isSidebarOpen) {
-                    setTimeout(() => setIsSidebarOpen(false), 150);
-                  }
-                  e.preventDefault();  // Prevent scroll jump
-                }
-              }}
-              title={isCollapsed ? item.label : undefined}
-              style={{ pointerEvents: "auto" }}  // Explicit for mobile
-            >
-              <i className={`bi ${item.icon} sidebar-icon`} />
-              {!isCollapsed && (
-                <span className="sidebar-text">
-                  {item.label}
-                  {item.key === "notifications" && unreadCount > 0 ? (
-                    <span className="badge rounded-pill bg-danger ms-2">{unreadCount}</span>
-                  ) : null}
-                </span>
-              )}
-              {activeContent === item.key && <span className="active-glow" aria-hidden="true" />}
-            </div>
-          ))}
-        </div>
-
-        {/* Bottom settings / logout */}
-        <div
-            className="sidebar-bottom-section"
-            style={{
-              flexShrink: 0,
-              paddingBottom: 12,
-            }}
-          >
-          {/* Settings */}
-          <div
-            className={`sidebar-item settings-item ${showDropdown ? "open" : ""}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowDropdown(!showDropdown);
-            }}
-          >
-            <i className="bi bi-gear sidebar-icon"></i>
-            <span className="sidebar-text">Settings</span>
-          </div>
-
-          {/* Custom dropdown menu */}
-          {showDropdown && (
-            <div className="sidebar-settings-menu">
-              <Link to="/profile" className="settings-menu-item">
-                <i className="bi bi-person"></i>
-                <span>Profile</span>
-              </Link>
-
-              <div
-                className="settings-menu-item"
-                onClick={() => {
-                  setShowDropdown(false);
-                  setShowChangePasswordModal(true);
-                }}
-              >
-                <i className="bi bi-key"></i>
-                <span>Change Password</span>
-              </div>
-            </div>
-          )}
-
-          <div
-            className="sidebar-item"
-            onClick={handleLogout}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") handleLogout(); }}
-          >
-            <i className="bi bi-box-arrow-right sidebar-icon"></i>
-            {!isCollapsed && <span className="sidebar-text">Logout</span>}
-          </div>
-        </div>
-      </aside>
-
-      {/* Updated: Main content margin only for desktop (overlay in mobile) */}
-      <main
-        className={`content-panel ${activeContent === "curriculum" ? "curriculum-panel" : ""}`}
-        style={{
-          marginLeft: isMobile ? 0 : sidebarWidth,
-          padding: isMobile ? "12px" : "16px",
-          height: "calc(100vh - 20px)",
-          maxHeight: "calc(100vh - 20px)",
-          overflowY: "auto",
-          overflowX: "hidden",
-          transition: "margin-left 0.3s ease",
-          WebkitOverflowScrolling: "touch",
-        }}
-      >
-        {renderContent()}
-      </main>
+        {!loading && (data || !error) ? renderContent() : null}
+      </AppShell>
 
       {/* Change Password Modal */}
       <Modal 
@@ -709,7 +469,7 @@ const EmployeeDashboard = () => {
           </Button>
         </Modal.Footer>
       </Modal>
-    </div>
+    </>
   );
 };
 

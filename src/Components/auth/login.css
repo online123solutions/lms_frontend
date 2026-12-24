@@ -1,0 +1,79 @@
+/* Sign-in page: steel.study blue field ruled like a framing plan. */
+
+.login-field {
+  --field-hi: #4371b8;
+  --field-mid: #2f5a99;
+  --field-lo: #213f70;
+  --grid-line: rgb(255 255 255 / 0.17);
+  --grid-faint: rgb(255 255 255 / 0.07);
+  --grid-bubble: rgb(255 255 255 / 0.5);
+  --grid-mark: rgb(255 255 255 / 0.24);
+  --on-field: #dce6f4;
+  background: radial-gradient(120% 90% at 50% 38%, var(--field-hi) 0%, var(--field-mid) 55%, var(--field-lo) 100%);
+}
+[data-theme="dark"] .login-field {
+  --field-hi: #1d3763;
+  --field-mid: #142848;
+  --field-lo: #0b1730;
+  --grid-line: rgb(157 187 230 / 0.16);
+  --grid-faint: rgb(157 187 230 / 0.06);
+  --grid-bubble: rgb(157 187 230 / 0.45);
+  --grid-mark: rgb(157 187 230 / 0.22);
+  --on-field: #c3d3ea;
+}
+
+/* Grid lines: dash-dot centre lines, as on a framing plan */
+.login-grid { position: absolute; inset: 0; pointer-events: none; }
+.login-grid .col,
+.login-grid .row { position: absolute; }
+.login-grid .col {
+  top: 112px; bottom: 96px; width: 1px; /* stops above the footer band, like a drawing border */
+  background: repeating-linear-gradient(to bottom, var(--grid-line) 0 18px, transparent 18px 23px, var(--grid-line) 23px 26px, transparent 26px 31px);
+}
+.login-grid .row {
+  left: 6%; right: 2.5%; height: 1px;
+  background: repeating-linear-gradient(to right, var(--grid-line) 0 18px, transparent 18px 23px, var(--grid-line) 23px 26px, transparent 26px 31px);
+}
+.login-grid .col.faint { background: var(--grid-faint); }
+.login-grid .bubbles { position: absolute; inset: 0; overflow: visible; }
+.login-grid .bubbles circle { fill: none; stroke: var(--grid-bubble); stroke-width: 1.25; }
+.login-grid .bubbles text { fill: var(--on-field); font: 600 12px var(--app-font); }
+/* Small screens: the card covers the row bubbles, so keep only the column grid */
+@media (max-width: 639px) {
+  .login-grid .col { bottom: 84px; }
+  .login-grid .bubbles .r, .login-grid .row, .login-grid .mark { display: none; }
+}
+.login-grid .mark {
+  position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--grid-mark);
+}
+
+/* The one moment: the plan is drawn in from its bubbles */
+@media (prefers-reduced-motion: no-preference) {
+  .login-grid .col { transform-origin: top; animation: login-draw-y 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .login-grid .row { transform-origin: left; animation: login-draw-x 1000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .login-grid .mark { animation: login-fade 500ms ease-out 650ms both; }
+}
+@keyframes login-draw-y { from { transform: scaleY(0); } }
+@keyframes login-draw-x { from { transform: scaleX(0); } }
+@keyframes login-fade { from { opacity: 0; } }
+
+/* Browser surfaces */
+.login-field ::selection { background: rgb(255 255 255 / 0.3); color: #fff; }
+.login-card ::selection { background: color-mix(in srgb, var(--app-primary) 25%, transparent); color: var(--app-text); }
+/* steel.study logo is brand blue; lift it to read on the dark card */
+[data-theme="dark"] .login-ss-logo { filter: brightness(0) invert(1); opacity: 0.92; }
+
+.login-card input { caret-color: var(--app-primary); }
+.login-card input:-webkit-autofill,
+.login-card input:-webkit-autofill:hover,
+.login-card input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--app-text);
+  box-shadow: 0 0 0 1000px var(--app-surface) inset;
+  transition: background-color 9999s;
+}
+.login-card {
+  box-shadow: 0 24px 60px -12px rgb(10 25 55 / 0.45), 0 4px 12px -4px rgb(10 25 55 / 0.2);
+}
+[data-theme="dark"] .login-card {
+  box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.6), 0 4px 12px -4px rgb(0 0 0 / 0.35);
+}

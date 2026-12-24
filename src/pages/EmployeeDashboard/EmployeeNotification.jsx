@@ -1,6 +1,8 @@
 // src/pages/EmployeeNotificationsPage.jsx
 import { useEffect, useMemo, useState } from "react";
 import NotificationList from "../../Components/Notification";
+import { RefreshCw } from "lucide-react";
+import { PageHeader, Button as UiButton, Skeleton } from "../../components/ui";
 import {
   fetchEmployeeNotifications, 
   markNotificationRead,        
@@ -8,28 +10,24 @@ import {
 import "../../utils/css/Trainee CSS/TraineeNotification.css";
 
 function Toolbar({ unreadOnly, setUnreadOnly, onRefresh }) {
+  const tab = (active) =>
+    `ui:h-8 ui:rounded-[7px] ui:px-3.5 ui:text-[13px] ui:font-medium ui:transition-colors ${
+      active ? "ui:bg-surface ui:text-fg ui:shadow-card" : "ui:text-muted ui:hover:text-fg"
+    }`;
   return (
-    <div className="notif-toolbar">
-      <div className="notif-tabs">
-        <button
-          className={`notif-tab ${!unreadOnly ? "active" : ""}`}
-          onClick={() => setUnreadOnly(false)}
-        >
+    <div className="ui:mb-4 ui:flex ui:flex-wrap ui:items-center ui:justify-between ui:gap-3">
+      <div className="ui:inline-flex ui:gap-1 ui:rounded-control ui:border ui:border-line ui:bg-subtle ui:p-1" role="group" aria-label="Filter notifications">
+        <button type="button" className={tab(!unreadOnly)} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>
           All
         </button>
-        <button
-          className={`notif-tab ${unreadOnly ? "active" : ""}`}
-          onClick={() => setUnreadOnly(true)}
-        >
+        <button type="button" className={tab(unreadOnly)} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>
           Unread
         </button>
       </div>
 
-      <div className="notif-toolbar-actions">
-        <button className="notif-btn ghost" onClick={onRefresh}>
-          Refresh
-        </button>
-      </div>
+      <UiButton variant="ghost" onClick={onRefresh}>
+        <RefreshCw size={14} aria-hidden="true" /> Refresh
+      </UiButton>
     </div>
   );
 }
@@ -79,13 +77,11 @@ export default function EmployeeNotificationsPage({ onRefreshBadge }) {
   };
 
   return (
-    <div className="notif-container">
-      <div className="notif-header">
-        <h2>Notifications</h2>
-        <p className="notif-subtitle">
-          Updates from your trainer appear here. Click a link or mark as read.
-        </p>
-      </div>
+    <div className="ui-scope">
+      <PageHeader
+        title="Notifications"
+        description="Updates from your trainer appear here. Click a link or mark as read."
+      />
 
       <Toolbar
         unreadOnly={unreadOnly}
@@ -94,10 +90,10 @@ export default function EmployeeNotificationsPage({ onRefreshBadge }) {
       />
 
       {loading ? (
-        <div className="notif-skeleton">
-          <div className="notif-skel-card" />
-          <div className="notif-skel-card" />
-          <div className="notif-skel-card" />
+        <div className="ui:flex ui:flex-col ui:gap-3" role="status" aria-label="Loading notifications">
+          <Skeleton className="ui:h-24" />
+          <Skeleton className="ui:h-24" />
+          <Skeleton className="ui:h-24" />
         </div>
       ) : (
         <NotificationList items={filtered} onMarkRead={onMarkRead} />

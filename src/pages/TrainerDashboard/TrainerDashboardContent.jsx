@@ -19,7 +19,6 @@ import {
   fetchRecentActivity,
   fetchLMSEngagement,
   sendTrainerNotification,
-  apiClient,
   fetchTrainerCourseProgress,
   fetchLessons,
   fetchTrainerLessonProgress
@@ -29,7 +28,14 @@ import { API_BASE } from "../../api/config";
 import logoSO from "../../assets/logo1.png";
 import "../../index.css";
 import { mediaUrl } from "../../api/traineeAPIservice";
-import logoS1 from "../../assets/sol_log1.png";
+import {
+  Megaphone, FilePlus2, Users, Library, GraduationCap, ArrowLeft, LogIn, ClipboardCheck, CheckCircle2,
+  MessageCircleQuestion, Activity, ChevronRight,
+} from "lucide-react";
+import {
+  PageHeader, Panel, Badge, Button as UiButton, EmptyState, InlineError, KpiStrip, KpiCell, ActivitySection, ProgressBar, Skeleton,
+} from "../../components/ui";
+import { useChartColors, baseChartOptions } from "../../theme/chartColors";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
 
@@ -102,11 +108,6 @@ const TeacherDashboardContent = ({ onNavigate }) => {
   const [activeLearners, setActiveLearners] = useState([]);
   const [showActiveLearnersModal, setShowActiveLearnersModal] = useState(false);
   const [showActiveLearnersPage, setShowActiveLearnersPage] = useState(false);
-
-  // Notifications state
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [notificationsLoading, setNotificationsLoading] = useState(false);
 
   const username = localStorage.getItem("username") || "";
 
@@ -368,35 +369,6 @@ const TeacherDashboardContent = ({ onNavigate }) => {
     loadRecent();
   }, []);
 
-  // Fetch notifications for overview card
-  useEffect(() => {
-    const loadNotifications = async () => {
-      setNotificationsLoading(true);
-      try {
-        const res = await apiClient.get("/notifications/", {
-          params: {
-            box: "inbox",
-            page: 1,
-            page_size: 5, // Get only 5 recent notifications
-          },
-        });
-        const data = res.data || {};
-        const results = Array.isArray(data.results) ? data.results : [];
-        setNotifications(results);
-        // Count unread notifications
-        const unread = results.filter((n) => !n.read_at).length;
-        setUnreadCount(unread);
-      } catch (err) {
-        console.error("Failed to load notifications:", err);
-        setNotifications([]);
-        setUnreadCount(0);
-      } finally {
-        setNotificationsLoading(false);
-      }
-    };
-    loadNotifications();
-  }, []);
-
   const handleActiveLearnersClick = () => setShowActiveLearnersPage(true);
   const handleBackToDashboard = () => setShowActiveLearnersPage(false);
 
@@ -531,33 +503,38 @@ const TeacherDashboardContent = ({ onNavigate }) => {
 
   const { labels, data } = buildEngagementSeries(lmsEngagementData, selectedMonth);
 
+  const chartColors = useChartColors();
   const lineChartData = {
     labels,
     datasets: [
       {
         label: `Engagement Count (${selectedMonth || "—"})`,
         data,
-        borderColor: "rgba(75, 192, 192, 1)",
-        backgroundColor: "rgba(75, 192, 192, 0.2)",
+        borderColor: chartColors.primary,
+        backgroundColor: `${chartColors.primary}1F`,
+        pointBackgroundColor: chartColors.primary,
+        borderWidth: 2,
         fill: true,
         tension: 0.3,
+        cubicInterpolationMode: "monotone",
         pointRadius: 3,
       },
     ],
   };
 
+  const baseOpts = baseChartOptions(chartColors);
+  const axisTitle = (text) => ({ display: true, text, color: chartColors.muted, font: { family: "Inter", size: 11, weight: "500" } });
   const lineChartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,           // <-- critical
+    ...baseOpts,
     layout: { padding: 0 },
     plugins: {
-      legend: { display: true, labels: { boxWidth: 12, usePointStyle: true } },
-      tooltip: { mode: "index", intersect: false },
+      ...baseOpts.plugins,
+      tooltip: { ...baseOpts.plugins.tooltip, mode: "index", intersect: false },
     },
     elements: { line: { tension: 0.35 }, point: { radius: 0 } },
     scales: {
-      x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }, title: { display: true, text: "Date" } },
-      y: { beginAtZero: true, ticks: { maxTicksLimit: 4 }, title: { display: true, text: "Count" } },
+      x: { ...baseOpts.scales.x, ticks: { ...baseOpts.scales.x.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }, title: axisTitle("Date") },
+      y: { ...baseOpts.scales.y, beginAtZero: true, ticks: { ...baseOpts.scales.y.ticks, maxTicksLimit: 4 }, title: axisTitle("Count") },
     },
   };
 
@@ -627,68 +604,7 @@ const TeacherDashboardContent = ({ onNavigate }) => {
   };
 
   return (
-    <div className="teacher-dashboard-content1">
-      <div className="top-bar1">
-        <div className="top-bar-left1">
-          {[
-            { number: activeLearnerCount, text: "Active Learners", className: "purple", onClick: () => setShowActiveLearnersPage(true) },
-            { number: courseCount, text: "Courses", className: "pink", onClick: () => setShowModal(true) },
-            { number: traineeCount, text: "Total Trainees", className: "cyan", onClick: () => onNavigate && onNavigate("trainees") },
-          ].map((item, index) => (
-            <div
-              key={index}
-              className={`top-bar-card1 ${item.className}`}
-              onClick={item.onClick}
-              style={{ cursor: item.onClick ? "pointer" : "default" }}
-            >
-              <div className="number1">{item.number}</div>
-              <div className="text1">{item.text}</div>
-            </div>
-          ))}
-        </div>
-
-        <div className="top-bar-middle1">
-          <img
-            src={logoS1}
-            alt="Trainer Logo"
-            style={{ height: "80px", width: "auto", objectFit: "contain", borderRadius: "8px" }}
-          />
-        </div>
-
-        <div className="top-bar-right1">
-          <div className="greeting" style={{ marginRight: "15px", display: "flex", alignItems: "center" }}>
-            <span style={{ color: "#333", fontSize: "16px", fontWeight: "500" }}>Hi, {teacherName}</span>
-          </div>
-          <div className="profile-pic-frame">
-            {profilePic ? (
-              <img
-                src={profilePic}
-                alt="Profile"
-                onError={() => setProfilePic("")} // if 404, show initials
-                style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 10 }}
-              />
-            ) : (
-              <div
-                style={{
-                  width: 80,
-                  height: 80,
-                  backgroundColor: "#aeadae",
-                  borderRadius: 10,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 18,
-                  fontWeight: "bold",
-                  color: "#fff",
-                }}
-              >
-                {getInitials(teacherName)}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
+    <div className="ui-scope">
       {/* Active Learners Modal */}
       <Modal show={showActiveLearnersModal} onHide={() => setShowActiveLearnersModal(false)}>
         <Modal.Header closeButton>
@@ -717,376 +633,241 @@ const TeacherDashboardContent = ({ onNavigate }) => {
 
       {/* Main cards / chart */}
       {showActiveLearnersPage ? (
-        <div className="active-learners-page">
-          <div className="active-learners-header">
-            <h3>Active Learners</h3>
-            <Button variant="secondary" onClick={handleBackToDashboard} style={{ marginBottom: 20 }}>
-              Back
-            </Button>
-          </div>
-          {activeLearners.length > 0 ? (
-            <table className="macro-planner-table">
-              <thead>
-                <tr>
-                  <th>Username</th>
-                  <th>Full Name</th>
-                  <th>Email</th>
-                  <th>Profile Type</th>
-                  <th>Department</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activeLearners.map((learner) => (
-                  <tr key={learner.id}>
-                    <td>{learner.username}</td>
-                    <td>{learner.full_name}</td>
-                    <td>{learner.email}</td>
-                    <td>{learner.profile_type}</td>
-                    <td>{learner.department}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p>No active learners found.</p>
-          )}
-        </div>
+        <>
+          <PageHeader
+            title="Active Learners"
+            description={`${activeLearners.length} active ${activeLearners.length === 1 ? "learner" : "learners"}`}
+            actions={
+              <UiButton onClick={handleBackToDashboard}>
+                <ArrowLeft size={15} aria-hidden="true" /> Back
+              </UiButton>
+            }
+          />
+          <Panel>
+            {activeLearners.length > 0 ? (
+              <div className="ui-scroll ui:overflow-x-auto">
+                <table className="ui:w-full ui:min-w-[720px] ui:border-collapse ui:text-left ui:text-[13.5px]">
+                  <thead>
+                    <tr className="ui:bg-brand">
+                      {["Username", "Full Name", "Email", "Profile Type", "Department"].map((h) => (
+                        <th key={h} className="ui:px-5 ui:py-2.5 ui:text-[11.5px] ui:font-semibold ui:uppercase ui:tracking-[0.04em] ui:text-on-brand">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="ui:divide-y ui:divide-line">
+                    {activeLearners.map((learner) => (
+                      <tr key={learner.id} className="ui:transition-colors ui:hover:bg-hover">
+                        <td className="ui:px-5 ui:py-3 ui:font-medium ui:text-fg">{learner.username}</td>
+                        <td className="ui:px-5 ui:py-3 ui:text-fg">{learner.full_name}</td>
+                        <td className="ui:px-5 ui:py-3 ui:text-muted">{learner.email}</td>
+                        <td className="ui:px-5 ui:py-3"><Badge tone="primary">{learner.profile_type}</Badge></td>
+                        <td className="ui:px-5 ui:py-3 ui:text-muted">{learner.department}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState icon={Users} title="No active learners found." />
+            )}
+          </Panel>
+        </>
       ) : (
-        <div className="cards-container1">
-          <div className="left-column1">
-            <div className="content-card1 overview-card1">
-              <h3>Overview</h3>
-              <div className="overview-row1">
-                {[
-                  { number: courseCount, text: "Courses", className: "pink", onClick: () => setShowModal(true) },
-                  { number: activeLearnerCount, text: "Active Learners", className: "purple", onClick: () => setShowActiveLearnersPage(true) },
-                ].map((item, idx) => (
-                  <div
-                    key={idx}
-                    className={`overview-card-item1 ${item.className}`}
-                    onClick={item.onClick}
-                    style={{ cursor: item.onClick ? "pointer" : "default" }}
-                  >
-                    <div className="number1">{item.number}</div>
-                    <div className="text1">{item.text}</div>
-                  </div>
-                ))}
-                
-                {/* Notifications Card as 3rd card */}
-                <div
-                  className="overview-card-item1"
-                  style={{
-                    backgroundColor: "#0ba3e6",
-                    borderRadius: "15px",
-                    padding: "12px",
-                    cursor: "pointer",
-                    display: "flex",
-                    flexDirection: "column",
-                    height: "100%",
-                    minHeight: "120px",
-                    transition: "transform 0.2s, box-shadow 0.2s",
-                    textAlign: "left",
-                    boxShadow: "0 2px 4px rgba(0, 0, 0, 0.5)"
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = "translateY(-2px)";
-                    e.currentTarget.style.boxShadow = "0 4px 8px rgba(0,0,0,0.1)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = "translateY(0)";
-                    e.currentTarget.style.boxShadow = "none";
-                  }}
-                  onClick={() => onNavigate && onNavigate("notifications")}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                    <div style={{ fontSize: "14px", fontWeight: "600", color: "#000", display: "flex", alignItems: "center" }}>
-                      <i className="bi bi-bell" style={{ marginRight: "6px", color: "#000" }}></i>
-                      Notifications
-                    </div>
-                    {unreadCount > 0 && (
-                      <span 
-                        style={{
-                          backgroundColor: "#e74c3c",
-                          color: "#fff",
-                          borderRadius: "10px",
-                          padding: "2px 8px",
-                          fontSize: "10px",
-                          fontWeight: "600"
-                        }}
-                      >
-                        {unreadCount}
-                      </span>
-                    )}
-                  </div>
-                  {notificationsLoading ? (
-                    <div className="text-center py-2" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <div className="spinner-border spinner-border-sm text-primary" role="status">
-                        <span className="visually-hidden">Loading...</span>
-                      </div>
-                    </div>
-                  ) : notifications.length === 0 ? (
-                    <div className="text-center py-2" style={{ fontSize: "12px", flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "#000", opacity: 0.7 }}>
-                      No notifications
-                    </div>
-                  ) : (
-                    <div style={{ 
-                      maxHeight: "150px", 
-                      overflowY: "auto",
-                      flex: 1,
-                      paddingRight: "4px"
-                    }}>
-                      {notifications.map((notification, idx) => (
-                        <div 
-                          key={notification.id || idx}
-                          style={{
-                            padding: "6px 0",
-                            borderBottom: idx < notifications.length - 1 ? "1px solid rgba(0,0,0,0.1)" : "none",
-                            paddingLeft: "4px",
-                            paddingRight: "4px",
-                            marginBottom: idx < notifications.length - 1 ? "4px" : "0"
-                          }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", marginBottom: "2px" }}>
-                            <div style={{ 
-                              fontWeight: !notification.read_at ? "600" : "400", 
-                              fontSize: "11px", 
-                              color: "#000",
-                              lineHeight: "1.3"
-                            }}>
-                              {notification.subject || "(No subject)"}
-                            </div>
-                            {!notification.read_at && (
-                              <span 
-                                style={{
-                                  width: "6px",
-                                  height: "6px",
-                                  backgroundColor: "#e74c3c",
-                                  borderRadius: "50%",
-                                  display: "inline-block",
-                                  marginLeft: "4px",
-                                  flexShrink: 0,
-                                  marginTop: "4px"
-                                }}
-                              ></span>
-                            )}
-                          </div>
-                          {notification.message && (
-                            <div 
-                              style={{ 
-                                fontSize: "10px", 
-                                color: "#333", 
-                                marginTop: "2px",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                display: "-webkit-box",
-                                WebkitLineClamp: 1,
-                                WebkitBoxOrient: "vertical",
-                                lineHeight: "1.2"
-                              }}
-                            >
-                              {notification.message}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+        <>
+          <PageHeader
+            title={`Hi, ${teacherName}`}
+            actionsClassName="ui:hidden ui:md:flex"
+            description="Here's how your learners are doing."
+            actions={
+              profilePic ? (
+                <img
+                  src={profilePic}
+                  alt="Profile"
+                  onError={() => setProfilePic("")} // if 404, show initials
+                  className="ui:size-11 ui:rounded-full ui:object-cover ui:ring-1 ui:ring-line"
+                />
+              ) : (
+                <div className="ui:grid ui:size-11 ui:place-items-center ui:rounded-full ui:bg-primary-soft ui:text-[14px] ui:font-semibold ui:text-primary-text" aria-hidden="true">
+                  {getInitials(teacherName)}
                 </div>
-              </div>
-            </div>
+              )
+            }
+          />
 
-            {/* --- Recent Activities (same as Admin) --- */}
-            <div className="content-card1 recent-activities-card1">
-              <h3>Recent Activities</h3>
-              <div className="recent-activities-content1">
-                <div className="recent-activities-scroll1">
-                  <h4>Logins</h4>
-                  <ul>
-                    {(recentActivityData?.recent_logins || []).length ? (
-                      recentActivityData.recent_logins.map((l, i) => (
-                        <li key={`login-${i}`}>
-                          {l.login_username || "User"} (Date: {l.login_date || "N/A"})
-                        </li>
-                      ))
-                    ) : (
-                      <li>No recent logins</li>
-                    )}
-                  </ul>
+          {/* KPIs */}
+          <KpiStrip className="ui:mb-5 ui:md:grid-cols-3">
+            <KpiCell icon={Users} label="Active Learners" value={activeLearnerCount} onClick={() => setShowActiveLearnersPage(true)} actionLabel="View" />
+            <KpiCell icon={Library} label="Courses" value={courseCount} onClick={() => setShowModal(true)} actionLabel="View" />
+            <KpiCell icon={GraduationCap} label="Total Trainees" value={traineeCount} onClick={() => onNavigate && onNavigate("trainees")} actionLabel="Open" />
+          </KpiStrip>
 
-                  <h4>Assessment Submissions</h4>
-                  <ul>
-                    {(recentActivityData?.recent_homework_submissions || []).length ? (
-                      recentActivityData.recent_homework_submissions.map((h, i) => (
-                        <li key={`hw-${i}`}>
-                          {(h.username || h.user || "Unknown")}: {h.quiz_name || h.quiz__quiz_name || "N/A"} (Date: {h.submission_date || h.last_updated?.split?.("T")[0] || "N/A"})
-                        </li>
-                      ))
-                    ) : (
-                      <li>No recent submissions</li>
-                    )}
-                  </ul>
-
-                  <h4>Lesson Completions</h4>
-                  <ul>
-                    {(recentActivityData?.recent_completions || []).length ? (
-                      recentActivityData.recent_completions.map((c, i) => (
-                        <li key={`comp-${i}`}>
-                          {(c.username || c.user || "Unknown")} completed {c.lesson_name || "N/A"} (Date: {c.completed_date || "N/A"})
-                        </li>
-                      ))
-                    ) : (
-                      <li>No recent completions</li>
-                    )}
-                  </ul>
-
-                  <h4>Queries Raised</h4>
-                  <ul>
-                    {(recentActivityData?.recent_queries || []).length ? (
-                      recentActivityData.recent_queries.map((q, i) => (
-                        <li key={`qry-${i}`}>
-                          {(q.username || q.user || "Unknown")}: {(q.question ? `${q.question.slice(0, 30)}…` : "N/A")} (Date: {q.created_date || "N/A"})
-                        </li>
-                      ))
-                    ) : (
-                      <li>No recent queries</li>
-                    )}
-                  </ul>
-                </div>
-              </div>
-            </div>
-
-            {/* --- Notice Board (same as Admin) --- 
-            <div className="content-card1 notice-board-card1">
-              <h3>Notice Board</h3>
-              <div className="notice-board-content1">
-                <div className="notice-board-scroll1">
-                  {notices.length > 0 ? (
-                    <ul>
-                      {notices.map((notice) => (
-                        <li key={notice.id}>
-                          {notice.message} <span className="notice-date">({notice.date})</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p>No notices available.</p>
-                  )}
-                </div>
-              </div>
-            </div>
-            */}
-          </div>
-
-          <div className="right-column1">
-            {/* ------- Quick Activities (two cards) ------- */}
-            <div className="qa-card">
-              <div className="qa-header">
-                <h3>Quick Activities</h3>
-              </div>
-
-              <div className="qa-grid">
-                <button
-                  type="button"
-                  className="qa-btn purple"
-                  onClick={() => setShowSendModal(true)}
-                  aria-label="Push Notification"
-                >
-                  <i className="bi bi-megaphone"></i>
-                  <span>Push Notification</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="qa-btn cyan"
-                  onClick={() => { window.location.href = `${API_BASE}/admin/`; }}
-                >
-                  <i className="bi bi-journal-plus"></i>
-                  <span>Add Lesson</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="content-card1 lms-engagement-card1">
-              <div className="lms-engagement-header1">
-                <h3>LMS Engagement</h3>
-                <Dropdown>
-                  <Dropdown.Toggle className="grey" id="dropdown-basic">
-                    {selectedMonth || "Select month"}
-                  </Dropdown.Toggle>
-                  <Dropdown.Menu>
-                    {availableMonths.length ? (
-                      availableMonths.map((m) => (
-                        <Dropdown.Item key={m} onClick={() => setSelectedMonth(m)}>
-                          {m}
-                        </Dropdown.Item>
-                      ))
-                    ) : (
-                      <Dropdown.Item disabled>No data</Dropdown.Item>
-                    )}
-                  </Dropdown.Menu>
-                </Dropdown>
-              </div>
-
-              <div className="chart-container1">
-                {/* Height is controlled here */}
-                <div className="chart-inner1">
+          <div className="ui:grid ui:grid-cols-1 ui:items-start ui:gap-5 ui:xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="ui:flex ui:min-w-0 ui:flex-col ui:gap-5">
+              <Panel
+                title="LMS Engagement"
+                description="Logins by day"
+                actions={
+                  <Dropdown align="end">
+                    <Dropdown.Toggle variant="light" size="sm" id="dropdown-basic" className="ui:min-w-[110px]">
+                      {selectedMonth || "Select month"}
+                    </Dropdown.Toggle>
+                    <Dropdown.Menu>
+                      {availableMonths.length ? (
+                        availableMonths.map((m) => (
+                          <Dropdown.Item key={m} onClick={() => setSelectedMonth(m)}>
+                            {m}
+                          </Dropdown.Item>
+                        ))
+                      ) : (
+                        <Dropdown.Item disabled>No data</Dropdown.Item>
+                      )}
+                    </Dropdown.Menu>
+                  </Dropdown>
+                }
+              >
+                <div className="ui:h-[300px] ui:p-5">
                   <Line data={lineChartData} options={lineChartOptions} />
                 </div>
-              </div>
+              </Panel>
+
+              {/* --- Recent Activities (same as Admin) --- */}
+              <Panel title="Recent Activities">
+                <div className="ui:grid ui:grid-cols-1 ui:gap-4 ui:p-5 ui:md:grid-cols-2">
+                  <ActivitySection
+                    icon={LogIn}
+                    title="Logins"
+                    items={recentActivityData?.recent_logins || []}
+                    empty="No recent logins"
+                    render={(l) => (
+                      <>
+                        <span className="ui:font-medium">{l.login_username || "User"}</span>
+                        <span className="ui:block ui:text-[12px] ui:text-muted">Date: {l.login_date || "N/A"}</span>
+                      </>
+                    )}
+                  />
+                  <ActivitySection
+                    icon={ClipboardCheck}
+                    title="Assessment Submissions"
+                    items={recentActivityData?.recent_homework_submissions || []}
+                    empty="No recent submissions"
+                    render={(h) => (
+                      <>
+                        <span className="ui:font-medium">{h.username || h.user || "Unknown"}</span>: {h.quiz_name || h.quiz__quiz_name || "N/A"}
+                        <span className="ui:block ui:text-[12px] ui:text-muted">Date: {h.submission_date || h.last_updated?.split?.("T")[0] || "N/A"}</span>
+                      </>
+                    )}
+                  />
+                  <ActivitySection
+                    icon={CheckCircle2}
+                    title="Lesson Completions"
+                    items={recentActivityData?.recent_completions || []}
+                    empty="No recent completions"
+                    render={(c) => (
+                      <>
+                        <span className="ui:font-medium">{c.username || c.user || "Unknown"}</span> completed {c.lesson_name || "N/A"}
+                        <span className="ui:block ui:text-[12px] ui:text-muted">Date: {c.completed_date || "N/A"}</span>
+                      </>
+                    )}
+                  />
+                  <ActivitySection
+                    icon={MessageCircleQuestion}
+                    title="Queries Raised"
+                    items={recentActivityData?.recent_queries || []}
+                    empty="No recent queries"
+                    render={(q) => (
+                      <>
+                        <span className="ui:font-medium">{q.username || q.user || "Unknown"}</span>: {q.question ? `${q.question.slice(0, 30)}…` : "N/A"}
+                        <span className="ui:block ui:text-[12px] ui:text-muted">Date: {q.created_date || "N/A"}</span>
+                      </>
+                    )}
+                  />
+                </div>
+              </Panel>
             </div>
 
+            <div className="ui:flex ui:min-w-0 ui:flex-col ui:gap-5">
+              {/* ------- Quick Activities (two cards) ------- */}
+              <Panel title="Quick Activities">
+                <div className="ui:grid ui:grid-cols-2 ui:gap-2 ui:p-4">
+                  <button
+                    type="button"
+                    className="ui:flex ui:flex-col ui:items-start ui:gap-2 ui:rounded-control ui:border ui:border-line ui:p-3 ui:text-left ui:text-[13.5px] ui:font-medium ui:text-fg ui:transition-colors ui:hover:border-line-strong ui:hover:bg-hover"
+                    onClick={() => setShowSendModal(true)}
+                    aria-label="Push Notification"
+                  >
+                    <span className="ui:grid ui:size-8 ui:place-items-center ui:rounded-control ui:bg-primary-soft ui:text-primary-text">
+                      <Megaphone size={16} aria-hidden="true" />
+                    </span>
+                    <span>Push Notification</span>
+                  </button>
 
-            {/* ------- Trainer Course Progress (mini card) ------- */}
-            <div className="content-card1 trainer-progress-mini-card1">
-              <div className="trainer-progress-mini-header1">
-                <h3>Trainer Course Progress</h3>
-                <div className="overall-chip1" title={`${tpOverall.done} of ${tpOverall.total} lessons`}>
-                  Overall: <strong>{tpOverall.pct}%</strong>
+                  <button
+                    type="button"
+                    className="ui:flex ui:flex-col ui:items-start ui:gap-2 ui:rounded-control ui:border ui:border-line ui:p-3 ui:text-left ui:text-[13.5px] ui:font-medium ui:text-fg ui:transition-colors ui:hover:border-line-strong ui:hover:bg-hover"
+                    onClick={() => { window.location.href = `${API_BASE}/admin/`; }}
+                  >
+                    <span className="ui:grid ui:size-8 ui:place-items-center ui:rounded-control ui:bg-primary-soft ui:text-primary-text">
+                      <FilePlus2 size={16} aria-hidden="true" />
+                    </span>
+                    <span>Add Lesson</span>
+                  </button>
                 </div>
-              </div>
+              </Panel>
 
-              {tpLoading ? (
-                <div className="text-muted small">Loading…</div>
-              ) : tpError ? (
-                <div className="text-danger small">{tpError}</div>
-              ) : !tpCourses.length ? (
-                <div className="text-muted small">No course progress found.</div>
-              ) : (
-                <div className="tp-mini-list1">
-                  {tpCourses.slice(0, 3).map((c) => (
-                    <div key={c.id} className="tp-mini-row1">
-                      <div className="tp-mini-title1">
-                        <span className="mono">{c.code || "—"}</span>
-                        <span className="ms-2">{c.name}</span>
-                      </div>
-                      <div className="tp-mini-barwrap1">
-                        <div className="tp-mini-bar1" style={{ width: `${c.percent}%` }} />
-                      </div>
-                      <div className="tp-mini-meta1">
-                        <span>{c.percent}%</span>
-                        <span className="text-muted">{c.done}/{c.total} lessons</span>
-                      </div>
-                    </div>
-                  ))}
+              {/* ------- Trainer Course Progress (mini card) ------- */}
+              <Panel
+                title="Trainer Course Progress"
+                actions={
+                  <span title={`${tpOverall.done} of ${tpOverall.total} lessons`}>
+                    <Badge tone="primary">Overall: <strong className="ui-num ui:font-semibold">{tpOverall.pct}%</strong></Badge>
+                  </span>
+                }
+              >
+                {tpLoading ? (
+                  <div className="ui:flex ui:flex-col ui:gap-3 ui:p-5" aria-label="Loading…">
+                    <Skeleton className="ui:h-4 ui:w-2/3" />
+                    <Skeleton className="ui:h-2 ui:w-full" />
+                    <Skeleton className="ui:h-4 ui:w-1/2" />
+                  </div>
+                ) : tpError ? (
+                  <InlineError>{tpError}</InlineError>
+                ) : !tpCourses.length ? (
+                  <EmptyState icon={Activity} title="No course progress found." />
+                ) : (
+                  <ul className="ui:divide-y ui:divide-line">
+                    {tpCourses.slice(0, 3).map((c) => (
+                      <li key={c.id} className="ui:px-5 ui:py-3.5">
+                        <div className="ui:flex ui:items-baseline ui:gap-2 ui:text-[13.5px]">
+                          <span className="ui:shrink-0 ui:font-mono ui:text-[12px] ui:text-muted">{c.code || "—"}</span>
+                          <span className="ui:truncate ui:font-medium ui:text-fg">{c.name}</span>
+                        </div>
+                        <ProgressBar value={Number(c.percent) || 0} label={`${c.name} progress`} className="ui:mt-2" />
+                        <div className="ui:mt-1.5 ui:flex ui:justify-between ui:text-[12px]">
+                          <span className="ui-num ui:font-medium ui:text-fg">{c.percent}%</span>
+                          <span className="ui-num ui:text-muted">{c.done}/{c.total} lessons</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="ui:flex ui:justify-end ui:border-t ui:border-line ui:px-5 ui:py-3">
+                  <UiButton
+                    size="sm"
+                    onClick={() => {
+                      // open full TrainerProgress tab
+                      localStorage.setItem("activeContent", "trainerProgress");
+                      window.location.reload(); // simplest way to switch to the tab in your current setup
+                    }}
+                  >
+                    View full progress <ChevronRight size={14} aria-hidden="true" />
+                  </UiButton>
                 </div>
-              )}
+              </Panel>
 
-              <div className="d-flex justify-content-end mt-2">
-                <button
-                  className="btn btn-sm btn-outline-primary"
-                  onClick={() => {
-                    // open full TrainerProgress tab
-                    localStorage.setItem("activeContent", "trainerProgress");
-                    window.location.reload(); // simplest way to switch to the tab in your current setup
-                  }}
-                >
-                  View full progress
-                </button>
-              </div>
             </div>
-
           </div>
-        </div>
+        </>
       )}
 
       {/* Send Modal */}

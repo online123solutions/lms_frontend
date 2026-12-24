@@ -4,6 +4,10 @@ import { Modal, Button, Form, Alert } from "react-bootstrap";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { sendAdminNotification, apiClient, fetchAdminDashboard } from "../../api/adminAPIservice";
 import "../../utils/css/Trainer CSS/trainernotification.css";
+import { Send } from "lucide-react";
+import { PageHeader, Badge, Button as UiButton, InlineError } from "../../components/ui";
+import { SearchField } from "../../components/ui/DataTable";
+import { NotifyGrid, NotifyCard, NotifyLoading, NotifyEmpty, NotifyPager, RecipientsBadge } from "../../components/notify/NotifyParts";
 
 const initialForm = {
   subject: "",
@@ -214,93 +218,67 @@ export default function AdminNotify() {
     (!includesEmployees(formData.audience) && !includesTrainers(formData.audience));
 
   return (
-    <div className="tn-wrap">
-      {/* Top actions */}
-      <div className="tn-header">
-        <Button className="tn-send-btn" onClick={() => setShow(true)}>
-          Send Notification
-        </Button>
-        <input
-          className="tn-search"
+    <div className="ui-scope">
+      <PageHeader
+        title="Notifications"
+        description="Messages you have sent to trainers, trainees and employees."
+        actions={
+          <UiButton variant="primary" onClick={() => setShow(true)}>
+            <Send size={15} aria-hidden="true" /> Send Notification
+          </UiButton>
+        }
+      />
+
+      <div className="ui:mb-4">
+        <SearchField
+          id="admin-notif-search"
+          label="Search notifications"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search subject/message…"
         />
       </div>
 
-      {/* List */}
-      {listError && <div className="tn-alert tn-alert-error">{listError}</div>}
+      {listError && <div className="ui:mb-3"><InlineError>{listError}</InlineError></div>}
 
       {listLoading ? (
-        <div className="tn-grid">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="tn-card skeleton" />
-          ))}
-        </div>
+        <NotifyLoading />
       ) : items.length === 0 ? (
-        <div className="tn-empty">
-          <div className="emoji">📭</div>
-          <div>No notifications sent yet.</div>
-        </div>
+        <NotifyEmpty>No notifications sent yet.</NotifyEmpty>
       ) : (
         <>
-          <div className="tn-grid">
+          <NotifyGrid>
             {items.map((n) => (
-              <div key={n.id} className="tn-card">
-                <div className="tn-card-top">
-                  <div className="tn-title">{n.subject || "(No subject)"}</div>
-                  <div className="tn-when">{timeAgo(n.created_at)}</div>
-                </div>
-
-                {n.message && <div className="tn-body">{n.message}</div>}
-
-                <div className="tn-chips">
-                  <span className="chip chip-type">
-                    Type: {n.notification_type}
-                  </span>
-                  <span className="chip chip-count">
-                    Recipients: {n.recipients_count}
-                  </span>
-                </div>
-
-                {n.link && (
-                  <div className="tn-link">
-                    <a href={n.link} target="_blank" rel="noreferrer">
-                      {n.link}
-                    </a>
-                  </div>
-                )}
-              </div>
+              <NotifyCard
+                key={n.id}
+                subject={n.subject}
+                when={timeAgo(n.created_at)}
+                message={n.message}
+                link={n.link}
+                meta={
+                  <>
+                    <Badge tone="primary">Type: {n.notification_type}</Badge>
+                    <RecipientsBadge count={n.recipients_count} />
+                  </>
+                }
+              />
             ))}
-          </div>
+          </NotifyGrid>
 
-          <div className="tn-pager">
-            <span className="tn-count">
-              Showing {items.length} of {count}
-            </span>
-            <div className="tn-page-controls">
-              <button
-                className="btn-outline"
-                disabled={!prev || page <= 1}
-                onClick={() => loadSent({ pageArg: Math.max(1, page - 1) })}
-              >
-                ← Prev
-              </button>
-              <span className="tn-page">Page {page}</span>
-              <button
-                className="btn-primary"
-                disabled={!next}
-                onClick={() => loadSent({ pageArg: page + 1 })}
-              >
-                Next →
-              </button>
-            </div>
-          </div>
+          <NotifyPager
+            shown={items.length}
+            count={count}
+            page={page}
+            canPrev={!!prev && page > 1}
+            canNext={!!next}
+            onPrev={() => loadSent({ pageArg: Math.max(1, page - 1) })}
+            onNext={() => loadSent({ pageArg: page + 1 })}
+          />
         </>
       )}
 
       {/* Send Modal */}
-      <Modal show={show} onHide={closeAndReset} size="lg" centered>
+      <Modal show={show} onHide={closeAndReset} size="lg" centered className="ui-modal">
         <Modal.Header closeButton>
           <Modal.Title>Admin Notification</Modal.Title>
         </Modal.Header>

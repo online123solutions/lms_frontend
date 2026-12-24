@@ -8,6 +8,12 @@ import {
   fetchCourses,                 // course meta (id, course_code, course_name)
 } from "../../api/trainerAPIservice";
 import "../../utils/css/Trainer CSS/TrainerProgress.css";
+import { Play, CheckCheck, CheckCircle2 } from "lucide-react";
+import { PageHeader, Panel, Badge as UiBadge, Button as UiButton, ProgressBar, InlineError, EmptyState } from "../../components/ui";
+import { DataTable, TableLoading, tdClass } from "../../components/ui/DataTable";
+
+const tdMid = tdClass.replace("ui:align-top", "ui:align-middle");
+const fmtDate = (v) => (v ? new Date(v).toLocaleString() : "—");
 
 /* ---------------- helpers ---------------- */
 
@@ -52,7 +58,7 @@ const Badge = ({ status }) => {
     s === "in_progress"
       ? "In Progress"
       : (s || "—").replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  return <span className={`badge badge-${tone}`}>{label}</span>;
+  return <UiBadge tone={tone === "secondary" ? "neutral" : tone}>{label}</UiBadge>;
 };
 
 /* --------------- main ---------------- */
@@ -275,138 +281,97 @@ const TrainerProgress = () => {
 
   /* ---------- render ---------- */
 
-  if (loading) return <div className="loader">Loading...</div>;
-  if (err) return <div className="error">{err}</div>;
+  if (loading) return <div className="ui-scope"><PageHeader title="Trainer Progress" /><Panel><TableLoading /></Panel></div>;
+  if (err) return <div className="ui-scope"><PageHeader title="Trainer Progress" /><InlineError>{err}</InlineError></div>;
 
   return (
-    <>
-    <div className="trainer-progress">
-      <div className="d-flex justify-content-between align-items-center mb-4 header">
-        <h2 className="fw-bold text-white m-0">
-          <i className="bi bi-bar-chart-line-fill" style={{ color: "#FFFFFF" }}></i>
-          {" "}
-          Trainer Progress
-        </h2>
-        <div className="d-flex align-items-center gap-2">
-          <div className="overall-chip">
-            <span className="overall-value">{overall.pct}%</span>
-            <span className="overall-label">Overall</span>
+    <div className="ui-scope">
+      <PageHeader
+        title="Trainer Progress"
+        description="Mark lessons as started or completed as you teach them."
+        actions={
+          <div className="ui:w-60">
+            <div className="ui:flex ui:items-baseline ui:justify-between ui:text-[12.5px]">
+              <span className="ui:font-medium ui:text-muted">Overall · {overall.done} / {overall.total} lessons</span>
+              <span className="ui-num ui:text-[15px] ui:font-semibold ui:text-fg">{overall.pct}%</span>
+            </div>
+            <ProgressBar value={overall.pct} label="Overall progress" className="ui:mt-1.5" />
           </div>
-          <div className="overall-mini">
-            {overall.done} / {overall.total} lessons
-          </div>
-        </div>
-      </div>
+        }
+      />
 
-        {/* Per-course sections */}
-        <div className="courses-content">
-          {sections.length === 0 ? (
-            <p className="no-data">No courses found.</p>
-          ) : (
-            sections.map((course) => (
-              <section key={course.id} className="mb-4 course-block">
-                {/* Course header */}
-                <div className="course-header">
-                  <div className="course-title">
-                    <strong className="mono">{course.code || "—"}</strong>
-                    <span className="ms-2">{course.name}</span>
-                  </div>
-                  <div className="course-stats">
-                    <div className="progress slim">
-                      <div
-                        className="progress-bar"
-                        role="progressbar"
-                        style={{ width: `${course.percent || 0}%` }}
-                        aria-valuenow={course.percent || 0}
-                        aria-valuemin="0"
-                        aria-valuemax="100"
-                      >
-                        {course.percent || 0}%
-                      </div>
-                    </div>
-                    <div className="text-muted small ms-2">
-                      {course.completedLessons} / {course.totalLessons} lessons
-                    </div>
-                  </div>
-                </div>
-
-                {/* Lesson table */}
-                <div className="table-wrapper table-responsive mt-2">
-                  <table className="report-table bordered table-hover">
-                    <thead>
-                      <tr>
-                        <th>Lesson</th>
-                        <th style={{ width: 140 }}>Status</th>
-                        <th style={{ width: 110 }}>Percent</th>
-                        <th style={{ width: 180 }}>Started</th>
-                        <th style={{ width: 180 }}>Completed</th>
-                        <th style={{ width: 180 }}>Last Accessed</th>
-                        <th style={{ width: 230 }}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {course.lessons.map((l) => {
-                        const lid = getLessonPk(l);
-                        const updatingStart = updatingKey === `${lid}:start`;
-                        const updatingComplete = updatingKey === `${lid}:complete`;
-                        return (
-                          <tr key={lid ?? `${course.id}-${l.lessonName}`}>
-                            <td>{l.lessonName}</td>
-                            <td><Badge status={l.status} /></td>
-                            <td className="mono">{l.percent}%</td>
-                            <td>
-                              {l.started_at
-                                ? new Date(l.started_at).toLocaleString()
-                                : "—"}
-                            </td>
-                            <td>
-                              {l.completed_at
-                                ? new Date(l.completed_at).toLocaleString()
-                                : "—"}
-                            </td>
-                            <td>
-                              {l.last_accessed_at
-                                ? new Date(l.last_accessed_at).toLocaleString()
-                                : "—"}
-                            </td>
-                            <td>
-                              {l.status !== "completed" ? (
-                                <>
-                                  <button
-                                    className="btn btn-sm btn-outline-primary me-2"
-                                    disabled={updatingStart}
-                                    onClick={() => handleUpdate(course.id, l, "start")}
-                                  >
-                                    {updatingStart ? "..." : "Mark Started"}
-                                  </button>
-                                  <button
-                                    className="btn btn-sm btn-success"
-                                    disabled={updatingComplete}
-                                    onClick={() => handleUpdate(course.id, l, "complete")}
-                                  >
-                                    {updatingComplete ? "..." : "Mark Completed"}
-                                  </button>
-                                </>
-                              ) : (
-                                <span className="text-success fw-bold">✔ Done</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  <div className="text-muted small mt-2">
-                    Showing {course.lessons.length} record
-                    {course.lessons.length !== 1 ? "s" : ""}
-                  </div>
-                </div>
-              </section>
-            ))
-          )}
+      {sections.length === 0 ? (
+        <Panel><EmptyState title="No courses found." /></Panel>
+      ) : (
+        <div className="ui:flex ui:flex-col ui:gap-4">
+          {sections.map((course) => (
+            <Panel
+              key={course.id}
+              as="section"
+              title={
+                <span className="ui:flex ui:flex-wrap ui:items-baseline ui:gap-x-2">
+                  <span className="ui-num">{course.code || "—"}</span>
+                  <span>{course.name}</span>
+                </span>
+              }
+              description={`${course.completedLessons} / ${course.totalLessons} lessons`}
+              actions={
+                <span className="ui-num ui:rounded-full ui:bg-white/15 ui:px-3 ui:py-1 ui:text-[14px] ui:font-semibold ui:text-on-brand" aria-label={`Course completion ${course.percent || 0}%`}>
+                  {course.percent || 0}%
+                </span>
+              }
+            >
+              <DataTable label={`Lessons in ${course.name}`} minWidth={980} headers={["Lesson", "Status", "Percent", "Started", "Completed", "Last Accessed", "Actions"]}>
+                {course.lessons.map((l) => {
+                  const lid = getLessonPk(l);
+                  const updatingStart = updatingKey === `${lid}:start`;
+                  const updatingComplete = updatingKey === `${lid}:complete`;
+                  return (
+                    <tr key={lid ?? `${course.id}-${l.lessonName}`}>
+                      <td className={`${tdMid} ui:font-medium`}>{l.lessonName}</td>
+                      <td className={tdMid}><Badge status={l.status} /></td>
+                      <td className={`${tdMid} ui-num`}>{l.percent}%</td>
+                      <td className={`${tdMid} ui:whitespace-nowrap ui:text-muted`}>{fmtDate(l.started_at)}</td>
+                      <td className={`${tdMid} ui:whitespace-nowrap ui:text-muted`}>{fmtDate(l.completed_at)}</td>
+                      <td className={`${tdMid} ui:whitespace-nowrap ui:text-muted`}>{fmtDate(l.last_accessed_at)}</td>
+                      <td className={tdMid}>
+                        {l.status !== "completed" ? (
+                          <div className="ui:flex ui:gap-2">
+                            <UiButton
+                              size="sm"
+                              disabled={updatingStart}
+                              onClick={() => handleUpdate(course.id, l, "start")}
+                            >
+                              <Play size={13} aria-hidden="true" /> {updatingStart ? "..." : "Mark Started"}
+                            </UiButton>
+                            <UiButton
+                              size="sm"
+                              variant="primary"
+                              disabled={updatingComplete}
+                              onClick={() => handleUpdate(course.id, l, "complete")}
+                            >
+                              <CheckCheck size={14} aria-hidden="true" /> {updatingComplete ? "..." : "Mark Completed"}
+                            </UiButton>
+                          </div>
+                        ) : (
+                          <span className="ui:inline-flex ui:items-center ui:gap-1.5 ui:font-semibold ui:text-success-text">
+                            <CheckCircle2 size={15} aria-hidden="true" /> Done
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </DataTable>
+              <p className="ui:border-t ui:border-line ui:px-5 ui:py-2.5 ui:text-[12px] ui:text-muted">
+                Showing {course.lessons.length} record
+                {course.lessons.length !== 1 ? "s" : ""}
+              </p>
+            </Panel>
+          ))}
         </div>
+      )}
     </div>
-    </>
   );
 };
 

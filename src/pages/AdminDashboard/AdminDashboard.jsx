@@ -1,12 +1,12 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import AppShell from "../../components/layout/AppShell";
+import SopLibrary from "../../components/sop/SopLibrary";
 import PropTypes from 'prop-types';
 import { fetchAdminDashboard,fetchSOP,mediaUrl,fetchStandardLibrary } from '../../api/adminAPIservice';
 import { logout, changePassword } from '../../api/apiservice';
 import 'bootstrap-icons/font/bootstrap-icons.css';
-import Loader from '../../UIcomponents/dashboard/loader';
 import logoS from '../../assets/logo4.png';
-import HamButton from '../../Components/Hamburger';
 import AdminDashboardContent from './AdminDashboardContent';
 import Curriculum from './Curriculum';
 import MacroPlanner from './MacroPlanner';
@@ -21,7 +21,6 @@ import CourseProgress from './CourseProgress';
 import AdminUserImportCard from './AdminUserImportCard';
 import TrainerBranchAssignment from './TrainerBranchAssignment';
 // import AdminConcernBoard from './AdminConcernBoard';
-import logoS1 from "../../assets/sol_logo.png";
 
 const MENU = [
   { label: 'Dashboard', key: 'dashboard', icon: 'bi-house' },
@@ -51,7 +50,6 @@ const AdminDashboard = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [showDropdown, setShowDropdown] = useState(false);
 
   // SOPs + Standard Library
   const [sops, setSops] = useState([]);
@@ -248,77 +246,6 @@ const AdminDashboard = () => {
       };
 
 
-  const renderSOPItem = (sop) => (
-    <div
-      key={sop.id}
-      style={{
-        background: "#fff",
-        borderRadius: 12,
-        boxShadow: "0 1px 4px rgba(0,0,0,.08)",
-        padding: 16,
-        display: "grid",
-        gap: 6,
-      }}
-    >
-      <div style={{ fontWeight: 700 }}>{sop.title}</div>
-      {sop.note && <div style={{ opacity: 0.8, fontSize: 14 }}>{sop.note}</div>}
-      <div style={{ fontSize: 12, opacity: 0.7 }}>
-        {sop.department ? <>Dept: {sop.department} · </> : null}
-        {sop.target_role ? <>Role: {sop.target_role}</> : null}
-        {sop.created_at ? <> · {new Date(sop.created_at).toLocaleString()}</> : null}
-      </div>
-      {sop.file && (
-        <div style={{ marginTop: 6 }}>
-          <a
-            href={mediaUrl ? mediaUrl(sop.file) : sop.file}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-sm btn-primary"
-          >
-            View PDF
-          </a>
-        </div>
-      )}
-    </div>
-  );
-
-  const renderLibraryItem = (item) => (
-    <div
-      key={item.id}
-      style={{
-        background: "#fff",
-        borderRadius: 12,
-        boxShadow: "0 1px 4px rgba(0,0,0,.08)",
-        padding: 16,
-        display: "grid",
-        gap: 6,
-      }}
-    >
-      <div style={{ fontWeight: 700 }}>{item.title}</div>
-      {item.note && <div style={{ opacity: 0.8, fontSize: 14 }}>{item.note}</div>}
-      <div style={{ fontSize: 12, opacity: 0.7 }}>
-        {item.department ? <>Dept: {item.department} · </> : null}
-        {item.target_role ? <>Role: {item.target_role}</> : null}
-        {Array.isArray(item.tags) && item.tags.length ? (
-          <> · Tags: {item.tags.join(", ")}</>
-        ) : null}
-        {item.created_at ? <> · {new Date(item.created_at).toLocaleString()}</> : null}
-      </div>
-      {item.file && (
-        <div style={{ marginTop: 6 }}>
-          <a
-            href={mediaUrl ? mediaUrl(item.file) : item.file}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-sm btn-primary"
-          >
-            View File
-          </a>
-        </div>
-      )}
-    </div>
-  );
-
   const renderContent = () => {
     switch (activeContent) {
       case 'dashboard':
@@ -348,242 +275,155 @@ const AdminDashboard = () => {
       // case 'concerns':
       //   return <AdminConcernBoard />;
 
-      case "sops": {
+      case "sops":
         return (
-          <div className="sop-page">
-            <div
-              style={{
-                display: "flex",
-                gap: 8,
-                marginBottom: 16,
-                alignItems: "center",
-                flexWrap: "wrap",
-              }}
-            >
-              <div className="segmented" role="tablist" aria-label="SOPs and Library">
-                <button
-                  type="button"
-                  className={`seg-btn ${sopsTab === "sops" ? "active" : ""}`}
-                  role="tab"
-                  aria-selected={sopsTab === "sops"}
-                  onClick={() => {
-                    setSopsTab("sops");
-                    localStorage.setItem("sopsTab", "sops");
-                  }}
-                >
-                  SOPs
-                </button>
-
-                <button
-                  type="button"
-                  className={`seg-btn ${sopsTab === "library" ? "active" : ""}`}
-                  role="tab"
-                  aria-selected={sopsTab === "library"}
-                  onClick={() => {
-                    setSopsTab("library");
-                    localStorage.setItem("sopsTab", "library");
-                  }}
-                >
-                  Standard Library
-                </button>
-              </div>
-            </div>
-
-            {sopsTab === "sops" ? (
-              sopsLoading ? (
-                <Loader />
-              ) : sopsError ? (
-                <div style={{ padding: 16, color: "crimson" }}>{sopsError}</div>
-              ) : !sops?.length ? (
-                <div style={{ padding: 16 }}>No SOPs assigned to you yet.</div>
-              ) : (
-                <div style={{ display: "grid", gap: 12 }}>{sops.map(renderSOPItem)}</div>
-              )
-            ) : libraryLoading ? (
-              <Loader />
-            ) : libraryError ? (
-              <div style={{ padding: 16, color: "crimson" }}>{libraryError}</div>
-            ) : !library?.length ? (
-              <div style={{ padding: 16 }}>No items available in the Standard Library for your role.</div>
-            ) : (
-              <div style={{ display: "grid", gap: 12 }}>{library.map(renderLibraryItem)}</div>
-            )}
-          </div>
+          <SopLibrary
+            sopsTab={sopsTab}
+            onTabChange={(tab) => { setSopsTab(tab); localStorage.setItem("sopsTab", tab); }}
+            sops={sops}
+            sopsLoading={sopsLoading}
+            sopsError={sopsError}
+            library={library}
+            libraryLoading={libraryLoading}
+            libraryError={libraryError}
+            mediaUrl={mediaUrl}
+          />
         );
-      }
       default:
         return <div style={{ padding: 20 }}>Select an option</div>;
     }
   };
 
-  // Sidebar width calculation
-  const sidebarWidth = isCollapsed ? 60 : 280;
-  // Updated: Mobile uses transform transition; desktop uses width
-  const sidebarTransition = isMobile ? "transform 0.25s ease" : "width 0.4s ease-in-out";
 
-  if (loading) return <Loader />;
-  if (error) return <div style={{ padding: 20 }}>Error: {error}</div>;
+  const handleMenuSelect = (key) => {
+    if (key === "sops") setSopsTab("sops");
+    setActiveContent(key);
+    localStorage.setItem("activeContent", key);
+    if (isMobile && isSidebarOpen) {
+      setTimeout(() => setIsSidebarOpen(false), 150);
+    }
+  };
+
+  const handleProfile = () => navigate("/profile");
 
   return (
-    <div className="dashboard">
-      <div className="mobile-sidebar-toggle" aria-hidden={isSidebarOpen}>
-        <HamButton onClick={() => setIsSidebarOpen(true)} aria-label="Open sidebar" />
-      </div>
-      <div
-        className={`mobile-backdrop ${isSidebarOpen ? 'show' : ''}`}
-        onClick={() => setIsSidebarOpen(false)}
-        role="button"
-        aria-label="Close sidebar backdrop"
-        tabIndex={-1}
-      />
-      <aside
-        className={`sidebar ${isCollapsed ? 'collapsed' : ''} ${isSidebarOpen ? 'open' : ''}`}
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: sidebarWidth,  // Always full width; slide handles visibility
-          height: '100vh',
-          display: 'flex',
-          flexDirection: 'column',
-          zIndex: 2000,
-          transition: sidebarTransition,  // Mobile: transform; Desktop: width
-          overflow: 'hidden',
-          paddingTop: 50,  // Consistent with CSS
-          margin: 10,
-          backgroundColor: "#393939",  // Inline for reliability
-        }}
-        aria-label="Main navigation"
+    <>
+      <AppShell
+        roleLabel="Admin"
+        menu={MENU}
+        activeKey={activeContent}
+        onSelect={handleMenuSelect}
+        user={{ name, subtitle: "Admin" }}
+        onProfile={handleProfile}
+        onChangePassword={() => setShowChangePasswordModal(true)}
+        onLogout={handleLogout}
+        collapsed={isCollapsed}
+        onToggleCollapse={() => setIsCollapsed((v) => !v)}
+        mobileOpen={isSidebarOpen}
+        onMobileOpenChange={setIsSidebarOpen}
+        isMobile={isMobile}
+        helpKey="sops"
+        extraTitles={{ profile: "Profile" }}
+        loading={loading}
+        error={error ? `Error: ${error}` : null}
       >
-        <div 
-          className="sidebar-header brand" 
-          title={name ? `Logged in as ${name}` : ''} 
-          style={{ 
-            background: 'transparent', 
-            border: 'none', 
-            padding: '0px 0 0 0',
-            marginTop: 0,
-            flexShrink: 0,
-          }}
-        >
-          <div className="profile-chip" style={{ margin: 0, padding: 0 }}>
-            {!isCollapsed ? (
-              <img
-                src={logoS1}
-                alt="Steel Study"
-                className="sidebar-logo"
-              />
-            ) : (
-              <img
-                src={logoS1}
-                alt="Steel Study"
-                className="sidebar-logo"
-              />
-            )}
-          </div>
-        </div>
-        <div className="sidebar-sep" style={{ flexShrink: 0 }} />
-        <div 
-          style={{ 
-            flex: 1, 
-            overflowY: 'auto',
-            padding: '10px 0',
-          }}
-        >
-          {MENU.map((item) => (
-            <div
-              key={item.key}
-              className={`sidebar-item ${activeContent === item.key ? 'active' : ''}`}
-              onClick={() => {
-                if (item.key === "sops") setSopsTab("sops");
-                const newContent = item.key;
-                setActiveContent(newContent);
-                localStorage.setItem('activeContent', newContent);
-                // Updated: Delay close in mobile to allow content switch to render
-                if (isMobile && isSidebarOpen) {
-                  setTimeout(() => setIsSidebarOpen(false), 150);
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  if (item.key === "sops") setSopsTab("sops");
-                  const newContent = item.key;
-                  setActiveContent(newContent);
-                  localStorage.setItem('activeContent', newContent);
-                  if (isMobile && isSidebarOpen) {
-                    setTimeout(() => setIsSidebarOpen(false), 150);
-                  }
-                  e.preventDefault();  // Prevent scroll jump
-                }
-              }}
-              title={isCollapsed ? item.label : undefined}
-              style={{ pointerEvents: "auto" }}  // Explicit for mobile
-            >
-              <i className={`bi ${item.icon} sidebar-icon`} />
-              {!isCollapsed && <span className="sidebar-text">{item.label}</span>}
-              {activeContent === item.key && <span className="active-glow" aria-hidden="true" />}
-            </div>
-          ))}
-        </div>
-        <div
-            className="sidebar-bottom-section"
-            style={{
-              flexShrink: 0,
-              paddingBottom: 12,
-            }}
-          >
-          {/* Settings */}
-          <div
-            className={`sidebar-item settings-item ${showDropdown ? "open" : ""}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowDropdown(!showDropdown);
-            }}
-          >
-            <i className="bi bi-gear sidebar-icon"></i>
-            <span className="sidebar-text">Settings</span>
-          </div>
-
-          {/* Custom dropdown menu */}
-          {showDropdown && (
-            <div className="sidebar-settings-menu">
-              <Link to="/profile" className="settings-menu-item">
-                <i className="bi bi-person"></i>
-                <span>Profile</span>
-              </Link>
-
-              <div
-                className="settings-menu-item"
-                onClick={() => {
-                  setShowDropdown(false);
-                  setShowChangePasswordModal(true);
-                }}
-              >
-                <i className="bi bi-key"></i>
-                <span>Change Password</span>
-              </div>
-            </div>
-          )}
-
-          <div
-            className="sidebar-item"
-            onClick={handleLogout}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") handleLogout(); }}
-          >
-            <i className="bi bi-box-arrow-right sidebar-icon"></i>
-            {!isCollapsed && <span className="sidebar-text">Logout</span>}
-          </div>
-        </div>
-      </aside>
+        {!loading && (data || !error) ? renderContent() : null}
+      </AppShell>
 
       {/* Change Password Modal */}
-        <Modal 
-          show={showChangePasswordModal} 
-          onHide={() => {
+      <Modal 
+        show={showChangePasswordModal} 
+        onHide={() => {
+          setShowChangePasswordModal(false);
+          setOldPassword("");
+          setNewPassword("");
+          setConfirmPassword("");
+          setChangePasswordMessage("");
+          setShowOldPassword(false);
+          setShowNewPassword(false);
+          setShowConfirmPassword(false);
+        }}
+        centered
+        size="md"
+        className="change-password-modal"
+        style={{ zIndex: 1050 }}
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Change Password</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form onSubmit={handleChangePassword}>
+            <Form.Group controlId="oldPassword">
+              <Form.Label>Current Password</Form.Label>
+              <InputGroup>
+                <Form.Control
+                  type={showOldPassword ? "text" : "password"}
+                  value={oldPassword}
+                  onChange={(e) => setOldPassword(e.target.value)}
+                  placeholder="Enter your current password"
+                  required
+                />
+                <Button
+                  variant="outline-secondary"
+                  onClick={() => setShowOldPassword((v) => !v)}
+                  tabIndex={-1}
+                >
+                  <i className={`bi ${showOldPassword ? "bi-eye-slash" : "bi-eye"}`} />
+                </Button>
+              </InputGroup>
+            </Form.Group>
+            <Form.Group controlId="newPassword" className="mt-3">
+              <Form.Label>New Password</Form.Label>
+              <InputGroup>
+                <Form.Control
+                  type={showNewPassword ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password"
+                  required
+                  minLength={8}
+                />
+                <Button
+                  variant="outline-secondary"
+                  onClick={() => setShowNewPassword((v) => !v)}
+                  tabIndex={-1}
+                >
+                  <i className={`bi ${showNewPassword ? "bi-eye-slash" : "bi-eye"}`} />
+                </Button>
+              </InputGroup>
+            </Form.Group>
+            <Form.Group controlId="confirmPassword" className="mt-3">
+              <Form.Label>Confirm New Password</Form.Label>
+              <InputGroup>
+                <Form.Control
+                  type={showConfirmPassword ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Confirm new password"
+                  required
+                  minLength={8}
+                />
+                <Button
+                  variant="outline-secondary"
+                  onClick={() => setShowConfirmPassword((v) => !v)}
+                  tabIndex={-1}
+                >
+                  <i className={`bi ${showConfirmPassword ? "bi-eye-slash" : "bi-eye"}`} />
+                </Button>
+              </InputGroup>
+            </Form.Group>
+            {changePasswordMessage && (
+              <div className={`mt-3 ${changePasswordMessage.includes("Error") ? "text-danger" : "text-success"}`}>
+                {changePasswordMessage}
+              </div>
+            )}
+            <Button variant="primary" type="submit" className="mt-3">
+              Change Password
+            </Button>
+          </Form>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => {
             setShowChangePasswordModal(false);
             setOldPassword("");
             setNewPassword("");
@@ -592,116 +432,10 @@ const AdminDashboard = () => {
             setShowOldPassword(false);
             setShowNewPassword(false);
             setShowConfirmPassword(false);
-          }}
-          centered
-          size="md"
-          className="change-password-modal"
-          style={{ zIndex: 1050 }}
-        >
-          <Modal.Header closeButton>
-            <Modal.Title>Change Password</Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            <Form onSubmit={handleChangePassword}>
-              <Form.Group controlId="oldPassword">
-                <Form.Label>Current Password</Form.Label>
-                <InputGroup>
-                  <Form.Control
-                    type={showOldPassword ? "text" : "password"}
-                    value={oldPassword}
-                    onChange={(e) => setOldPassword(e.target.value)}
-                    placeholder="Enter your current password"
-                    required
-                  />
-                  <Button
-                    variant="outline-secondary"
-                    onClick={() => setShowOldPassword((v) => !v)}
-                    tabIndex={-1}
-                  >
-                    <i className={`bi ${showOldPassword ? "bi-eye-slash" : "bi-eye"}`} />
-                  </Button>
-                </InputGroup>
-              </Form.Group>
-              <Form.Group controlId="newPassword" className="mt-3">
-                <Form.Label>New Password</Form.Label>
-                <InputGroup>
-                  <Form.Control
-                    type={showNewPassword ? "text" : "password"}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new password"
-                    required
-                    minLength={8}
-                  />
-                  <Button
-                    variant="outline-secondary"
-                    onClick={() => setShowNewPassword((v) => !v)}
-                    tabIndex={-1}
-                  >
-                    <i className={`bi ${showNewPassword ? "bi-eye-slash" : "bi-eye"}`} />
-                  </Button>
-                </InputGroup>
-              </Form.Group>
-              <Form.Group controlId="confirmPassword" className="mt-3">
-                <Form.Label>Confirm New Password</Form.Label>
-                <InputGroup>
-                  <Form.Control
-                    type={showConfirmPassword ? "text" : "password"}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm new password"
-                    required
-                    minLength={8}
-                  />
-                  <Button
-                    variant="outline-secondary"
-                    onClick={() => setShowConfirmPassword((v) => !v)}
-                    tabIndex={-1}
-                  >
-                    <i className={`bi ${showConfirmPassword ? "bi-eye-slash" : "bi-eye"}`} />
-                  </Button>
-                </InputGroup>
-              </Form.Group>
-              {changePasswordMessage && (
-                <div className={`mt-3 ${changePasswordMessage.includes("Error") ? "text-danger" : "text-success"}`}>
-                  {changePasswordMessage}
-                </div>
-              )}
-              <Button variant="primary" type="submit" className="mt-3">
-                Change Password
-              </Button>
-            </Form>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="secondary" onClick={() => {
-              setShowChangePasswordModal(false);
-              setOldPassword("");
-              setNewPassword("");
-              setConfirmPassword("");
-              setChangePasswordMessage("");
-              setShowOldPassword(false);
-              setShowNewPassword(false);
-              setShowConfirmPassword(false);
-            }}>Close</Button>
-          </Modal.Footer>
-        </Modal>
-
-      <main 
-        className="content-panel" 
-        style={{ 
-          marginLeft: isMobile ? 0 : sidebarWidth,
-          padding: '16px',
-          height: 'calc(100vh - 20px)',
-          maxHeight: 'calc(100vh - 20px)',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          transition: 'margin-left 0.3s ease',
-          WebkitOverflowScrolling: 'touch',
-        }}
-      >
-        {renderContent()}
-      </main>
-    </div>
+          }}>Close</Button>
+        </Modal.Footer>
+      </Modal>
+    </>
   );
 };
 

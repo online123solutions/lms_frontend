@@ -4,6 +4,11 @@ import "../../utils/css/Trainer CSS/TrainerAssessmentReports.css";
 import { getQuizzes, getAssessmentReports, getPeopleBrief } from "../../api/apiservice";
 import AttemptAnswers from "../../UIcomponents/common/AttemptAnswers";
 import "../../utils/css/AttemptAnswers.css";
+import { Download, RefreshCw, ChevronDown, BarChart3 } from "lucide-react";
+import { PageHeader, Panel, Button as UiButton, EmptyState, Skeleton, InlineError } from "../../components/ui";
+import { TableToolbar, FilterSelect, DataTable, tdClass } from "../../components/ui/DataTable";
+
+const tdMid = tdClass.replace("ui:align-top", "ui:align-middle");
 
 const AUDIENCES = [
   { value: "trainee", label: "Trainee" },
@@ -189,171 +194,142 @@ export default function AdminAssessmentReports() {
   const attemptedOf = (r) => r.employee_attempted ?? r.trainee_attempted ?? r.attempted ?? 0;
 
   return (
-    <div className="ar-wrap">
-      <div className="ar-toolbar">
-        <div className="ar-controls">
-          <div className="field">
-            <label>Quiz</label>
-            <select value={quizId} onChange={(e) => setQuizId(e.target.value)} disabled={qLoading}>
-              {!quizzes.length && <option value="">No quizzes available</option>}
-              {quizzes.map((q) => (
-                <option key={q.id} value={q.id}>
-                  {q.quiz_name || q.name || `Quiz-${q.topic}`}
-                </option>
-              ))}
-            </select>
+    <div className="ui-scope">
+      <PageHeader
+        title="Assessment Reports"
+        description="Quiz results by audience. Load / Refresh recalculates metrics; Fetch Only reads what is stored."
+        actions={
+          <UiButton disabled={!flatResults.length} onClick={() => exportCSV(flatResults, "assessment-results.csv")}>
+            <Download size={16} aria-hidden="true" /> Export CSV
+          </UiButton>
+        }
+      />
+
+      <Panel>
+        <TableToolbar>
+          <FilterSelect id="ar-quiz" label="Quiz" className="ui:sm:w-72" value={quizId} onChange={(e) => setQuizId(e.target.value)} disabled={qLoading}>
+            {!quizzes.length && <option value="">No quizzes available</option>}
+            {quizzes.map((q) => (
+              <option key={q.id} value={q.id}>
+                {q.quiz_name || q.name || `Quiz-${q.topic}`}
+              </option>
+            ))}
+          </FilterSelect>
+          <FilterSelect id="ar-audience" label="Audience" className="ui:sm:w-40" value={audience} onChange={(e) => setAudience(e.target.value)}>
+            {AUDIENCES.map((a) => (
+              <option key={a.value} value={a.value}>
+                {a.label}
+              </option>
+            ))}
+          </FilterSelect>
+          <div className="ui:flex ui:gap-2">
+            <UiButton
+              variant="primary"
+              onClick={() => loadReports({ doRefresh: true, doAutocreate: true })}
+              disabled={loading || !quizId}
+              title="Create missing reports and refresh metrics"
+            >
+              <RefreshCw size={15} aria-hidden="true" className={loading ? "ui:animate-spin" : ""} /> {loading ? "Loading..." : "Load / Refresh"}
+            </UiButton>
+            <UiButton
+              onClick={() => loadReports({ doRefresh: false, doAutocreate: false })}
+              disabled={loading || !quizId}
+              title="Fetch without recompute"
+            >
+              Fetch Only
+            </UiButton>
           </div>
+        </TableToolbar>
+        {error && <div className="ui:p-4"><InlineError>{error}</InlineError></div>}
+      </Panel>
 
-          <div className="field">
-            <label>Audience</label>
-            <select value={audience} onChange={(e) => setAudience(e.target.value)}>
-              {AUDIENCES.map((a) => (
-                <option key={a.value} value={a.value}>
-                  {a.label}
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="ui:mt-4">
+        {!reports.length && !loading ? (
+          <Panel>
+            <EmptyState icon={BarChart3} title={quizId ? "No reports yet. Click “Load / Refresh”." : "Pick a quiz to begin."} />
+          </Panel>
+        ) : (
+          <div className="ui:flex ui:flex-col ui:gap-4">
+            {loading
+              ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="ui:h-40" />)
+              : reports.map((r) => (
+                  <Panel
+                    key={r.id}
+                    as="article"
+                    title={selectedQuiz?.quiz_name || `Quiz #${r.quiz}`}
+                    description={`${cap((r.report_type || "").replace("-", " "))} • ${cap(r.audience)} • ${timeAgo(r.last_updated)}`}
+                  >
+                    <dl className="ui:grid ui:grid-cols-2 ui:divide-line ui:border-b ui:border-line ui:md:grid-cols-4 ui:md:divide-x">
+                      {[
+                        ["Total", totalOf(r)],
+                        ["Attempted", attemptedOf(r)],
+                        ["Avg Score", r.average_score ?? 0],
+                        ["Completion", `${(r.completion_rate ?? 0).toFixed(0)}%`],
+                      ].map(([k, v]) => (
+                        <div key={k} className="ui:px-5 ui:py-4">
+                          <dt className="ui:text-[12.5px] ui:font-medium ui:text-muted">{k}</dt>
+                          <dd className="ui-num ui:mt-1 ui:text-[22px] ui:font-semibold ui:leading-none ui:text-fg">{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
 
-          <button
-            className="btn-primary"
-            onClick={() => loadReports({ doRefresh: true, doAutocreate: true })}
-            disabled={loading || !quizId}
-            title="Create missing reports and refresh metrics"
-          >
-            {loading ? "Loading..." : "Load / Refresh"}
-          </button>
-
-          <button
-            className="btn-outline"
-            onClick={() => loadReports({ doRefresh: false, doAutocreate: false })}
-            disabled={loading || !quizId}
-            title="Fetch without recompute"
-          >
-            Fetch Only
-          </button>
-        </div>
-
-        <div className="ar-actions">
-          <button
-            className="btn-outline"
-            disabled={!flatResults.length}
-            onClick={() => exportCSV(flatResults, "assessment-results.csv")}
-          >
-            Export CSV
-          </button>
-        </div>
-      </div>
-
-      {error && <div className="ar-alert error">{error}</div>}
-
-      {!reports.length && !loading ? (
-        <div className="ar-empty">
-          <div className="emoji">📊</div>
-          <div>{quizId ? "No reports yet. Click “Load / Refresh”." : "Pick a quiz to begin."}</div>
-        </div>
-      ) : (
-        <div className="ar-grid">
-          {loading
-            ? Array.from({ length: 3 }).map((_, i) => <div key={i} className="ar-card skeleton" />)
-            : reports.map((r) => (
-                <div key={r.id} className="ar-card">
-                  <div className="ar-top">
-                    <div className="ar-title">{selectedQuiz?.quiz_name || `Quiz #${r.quiz}`}</div>
-                    <div className="ar-sub">
-                      {cap((r.report_type || "").replace("-", " "))} • {cap(r.audience)} • {timeAgo(r.last_updated)}
+                    <div className="ui:px-5 ui:py-3">
+                      <UiButton
+                        variant="ghost"
+                        size="sm"
+                        aria-expanded={Boolean(showResults[r.id])}
+                        onClick={() => setShowResults((s) => ({ ...s, [r.id]: !s[r.id] }))}
+                      >
+                        <ChevronDown size={15} aria-hidden="true" className={`ui:transition-transform ${showResults[r.id] ? "ui:rotate-180" : ""}`} />
+                        {showResults[r.id] ? "Hide" : "Show"} Attempts ({r?.results?.length || 0})
+                      </UiButton>
                     </div>
-                  </div>
-
-                  <div className="ar-metrics">
-                    <div className="metric">
-                      <div className="metric-k">Total</div>
-                      <div className="metric-v">{totalOf(r)}</div>
-                    </div>
-                    <div className="metric">
-                      <div className="metric-k">Attempted</div>
-                      <div className="metric-v">{attemptedOf(r)}</div>
-                    </div>
-                    <div className="metric">
-                      <div className="metric-k">Avg Score</div>
-                      <div className="metric-v">{r.average_score ?? 0}</div>
-                    </div>
-                    <div className="metric">
-                      <div className="metric-k">Completion</div>
-                      <div className="metric-v">{(r.completion_rate ?? 0).toFixed(0)}%</div>
-                    </div>
-                  </div>
-
-                  <div className="ar-divider" />
-
-                  <div className="ar-results">
-                    <button
-                      className="btn-chip"
-                      onClick={() => setShowResults((s) => ({ ...s, [r.id]: !s[r.id] }))}
-                    >
-                      {showResults[r.id] ? "Hide" : "Show"} Attempts ({r?.results?.length || 0})
-                    </button>
 
                     {showResults[r.id] && (
-                      <div className="table-wrap">
-                        {!r.results?.length ? (
-                          <div className="muted">No attempts yet.</div>
-                        ) : (
-                          <table className="results-table">
-                            <thead>
-                              <tr>
-                                <th>User</th>
-                                <th>Department</th>
-                                <th>Designation</th>
-                                <th>Score</th>
-                                <th>Attempted</th>
-                                <th></th>
-                              </tr>
-                            </thead>
-                                <tbody>
-                                {r.results.map((row) => (
-                                    <tr key={row.id || `${row.username}-${row.quiz}`}>
-                                    <td>
-                                        <div className="user-cell">
-                                        <div className="ar-avatar">
-                                            {(row.display_name || row.username || "-").slice(0,1).toUpperCase()}
-                                        </div>
-                                        <div className="user-meta">
-                                            <div className="name">{row.display_name || row.username || "-"}</div>
-                                            <div className="muted">@{row.username}</div>
-                                        </div>
-                                        </div>
-                                    </td>
-                                    <td>{row.department || "-"}</td>
-                                    <td>{row.designation || "-"}</td>
-                                    <td>{row.score ?? "-"}</td>
-                                    <td>
-                                        {row.date_attempted
-                                        ? new Date(row.date_attempted).toLocaleString()
-                                        : "-"}
-                                    </td>
-                                    <td>
-                                        <button
-                                        className="btn-primary"
-                                        style={{ whiteSpace: "nowrap", padding: "6px 14px", fontSize: "14px" }}
-                                        disabled={!row.username}
-                                        onClick={() => setReview({ reportId: r.id, username: row.username })}
-                                        >
-                                        Review answers
-                                        </button>
-                                    </td>
-                                    </tr>
-                                ))}
-                                </tbody>
-                          </table>
-                        )}
-                      </div>
+                      !r.results?.length ? (
+                        <p className="ui:border-t ui:border-line ui:px-5 ui:py-6 ui:text-center ui:text-[13.5px] ui:text-muted">No attempts yet.</p>
+                      ) : (
+                        <DataTable label="Attempts" minWidth={760} headers={["User", "Department", "Designation", "Score", "Attempted", ""]}>
+                          {r.results.map((row) => (
+                            <tr key={row.id || `${row.username}-${row.quiz}`}>
+                              <td className={tdMid}>
+                                <div className="ui:flex ui:items-center ui:gap-3">
+                                  <span className="ar-avatar" aria-hidden="true">
+                                    {(row.display_name || row.username || "-").slice(0,1).toUpperCase()}
+                                  </span>
+                                  <div className="ui:min-w-0">
+                                    <div className="ui:font-medium">{row.display_name || row.username || "-"}</div>
+                                    <div className="ui:text-[12.5px] ui:text-muted">@{row.username}</div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className={tdMid}>{row.department || "-"}</td>
+                              <td className={tdMid}>{row.designation || "-"}</td>
+                              <td className={`${tdMid} ui-num ui:font-semibold`}>{row.score ?? "-"}</td>
+                              <td className={`${tdMid} ui:whitespace-nowrap ui:text-muted`}>
+                                {row.date_attempted
+                                  ? new Date(row.date_attempted).toLocaleString()
+                                  : "-"}
+                              </td>
+                              <td className={`${tdMid} ui:text-right`}>
+                                <UiButton
+                                  size="sm"
+                                  disabled={!row.username}
+                                  onClick={() => setReview({ reportId: r.id, username: row.username })}
+                                >
+                                  Review answers
+                                </UiButton>
+                              </td>
+                            </tr>
+                          ))}
+                        </DataTable>
+                      )
                     )}
-                  </div>
-                </div>
-              ))}
-        </div>
-      )}
+                  </Panel>
+                ))}
+          </div>
+        )}
+      </div>
 
       {review && (
         <AttemptAnswers

@@ -2,7 +2,9 @@ import React, { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { Button, Form, Alert, Spinner } from "react-bootstrap";
 import "bootstrap/dist/css/bootstrap.min.css";
-import "./PasswordResetPage.css"; // Custom CSS file (see below)
+import { useTheme } from "../../theme/theme";
+import logoLight from "../../assets/logo1.png";
+import logoDark from "../../assets/logo4.png";
 import { requestPasswordReset,confirmPasswordReset } from "../../api/apiservice";
 
 const PasswordResetPage = () => {
@@ -16,6 +18,7 @@ const PasswordResetPage = () => {
   const [isConfirm, setIsConfirm] = useState(false);
   const uidb64 = searchParams.get("uidb64");
   const token = searchParams.get("token");
+  const [, resolvedTheme] = useTheme();
 
   useEffect(() => {
     if (uidb64 && token) {
@@ -56,11 +59,12 @@ const PasswordResetPage = () => {
   };
 
   return (
-    <div className="password-reset-page">
-      <div className="reset-card">
-        <h2 className="text-center mb-4 animate__animated animate__fadeIn">
+    <div className="ui-scope ui:flex ui:min-h-dvh ui:flex-col ui:items-center ui:justify-center ui:bg-canvas ui:px-5 ui:py-10">
+      <img src={resolvedTheme === "dark" ? logoDark : logoLight} alt="Structures Online" className="ui:mb-8 ui:h-8 ui:w-auto" />
+      <div className="ui:w-full ui:max-w-[420px] ui:rounded-panel ui:border ui:border-line ui:bg-surface ui:p-6 ui:shadow-card ui:sm:p-8">
+        <h1 className="ui:mb-6 ui:text-[22px] ui:font-semibold ui:leading-tight ui:tracking-[-0.015em] ui:text-fg">
           {isConfirm ? "Reset Your Password" : "Request Password Reset"}
-        </h2>
+        </h1>
         {message && (
           <Alert
             variant={message.includes("Error") ? "danger" : "success"}
@@ -121,8 +125,8 @@ const PasswordResetPage = () => {
               "Send Reset Email"
             )}
           </Button>
-          <p className="text-center">
-            <a href="/login" className="text-decoration-none">
+          <p className="ui:text-center ui:text-[13.5px]">
+            <a href="/login" className="ui:font-medium ui:text-primary-text ui:no-underline ui:hover:underline">
               Back to Login
             </a>
           </p>

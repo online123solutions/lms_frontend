@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import "../../utils/css/QuizComponent.css";
-import AnimatedBackground from "../../UIcomponents/common/AnimatedBackground";
+import { ClipboardList, ChevronLeft, ChevronRight, Send } from "lucide-react";
+import { PageHeader, Panel, Button, EmptyState, Skeleton } from "../../components/ui";
 import QuizCard from "../../UIcomponents/common/QuizCard";
 import QuestionCard from "../../UIcomponents/common/QuestionCard";
 import QuizResultCard from "../../UIcomponents/common/QuizResultCard";
@@ -21,6 +22,7 @@ const QuizComponent = ({ setActiveContent }) => {
   const [selectedOption, setSelectedOption] = useState(null);
   const [timeLeft, setTimeLeft] = useState(0);
   const [showResults, setShowResults] = useState(false);
+  const [submitResult, setSubmitResult] = useState(null); // { correct, total } or { error }, from the server
     const username = localStorage.getItem("username") || "";
 
  useEffect(() => {
@@ -126,7 +128,7 @@ const QuizComponent = ({ setActiveContent }) => {
       return { success: true, data: response.data };
     } catch (error) {
       console.error("❌ Error saving quiz result:", error.response?.data || error.message);
-      return { success: false, error: "Failed to save quiz result." };
+      return { success: false, error: error.response?.data?.message || "Failed to save quiz result." };
     }
   };
 
@@ -138,6 +140,7 @@ const QuizComponent = ({ setActiveContent }) => {
 
   const handleSubmitQuiz = async () => {
     setShowResults(true);
+    setSubmitResult(null);
   
     // Submit by id so image-only questions (no text) are graded correctly
     const answersToSubmit = {
@@ -154,31 +157,14 @@ const QuizComponent = ({ setActiveContent }) => {
   
     if (!result.success) {
       console.error("Error saving quiz result:", result.error);
+      setSubmitResult({ error: result.error });
     } else {
-      console.log("✅ Quiz result saved:", result.data);
+      // The server grades the attempt; correct answers are never sent to the browser
+      setSubmitResult({ correct: result.data.correct_questions ?? 0, total: selectedQuiz.questions.length });
     }
   };
   
 
-
-  const calculateResults = () => {
-    let correct = 0;
-    selectedQuiz.questions.forEach((question) => {
-      const correctAnswer = question.answers.find((answer) => answer.correct);
-      if (selectedAnswers[question.id] === "custom") {
-        // Same rule as the backend: typed text must match the expected answer or the correct option's text
-        const normalize = (t) => (t || "").replace(/\s+/g, " ").trim().toLowerCase();
-        const typed = normalize(customAnswers[question.id]);
-        const accepted = [question.expected_answer, correctAnswer?.answer].filter(Boolean).map(normalize);
-        if (typed && accepted.includes(typed)) {
-          correct += 1;
-        }
-      } else if (correctAnswer && selectedAnswers[question.id] === correctAnswer.id) {
-        correct += 1;
-      }
-    });
-    return { correct, total: selectedQuiz.questions.length };
-  };
 
   const resetQuiz = () => {
     setQuizStarted(false);
@@ -188,65 +174,126 @@ const QuizComponent = ({ setActiveContent }) => {
     setCustomAnswers({});
     setSelectedOption(null);
     setShowResults(false);
+    setSubmitResult(null);
     setCountdown(3); // Reset countdown
   };
 
-  if (loading) return <p>Loading...</p>;
-  if (!data || !data.quizzes?.length) return <p style={{ padding: '80px' }}>No quizzes available.</p>;
+  if (loading) {
+    return (
+      <div className="ui-scope">
+        <PageHeader title="Quizzes" />
+        <div className="ui:grid ui:gap-4 ui:sm:grid-cols-2 ui:xl:grid-cols-3" aria-label="Loading">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="ui:h-56" />)}
+        </div>
+      </div>
+    );
+  }
+  if (!data || !data.quizzes?.length) {
+    return (
+      <div className="ui-scope">
+        <PageHeader title="Quizzes" />
+        <Panel><EmptyState icon={ClipboardList} title="No quizzes available." /></Panel>
+      </div>
+    );
+  }
+
+  const STEP = {
+    answered: "ui:bg-success ui:text-white ui:border-transparent",
+    current: "ui:bg-primary ui:text-on-primary ui:border-transparent ui:ring-[3px] ui:ring-primary/25",
+    skipped: "ui:bg-danger-soft ui:text-danger-text ui:border-danger/40",
+    unvisited: "ui:bg-surface ui:text-muted ui:border-line-strong",
+  };
 
   return (
-    <div className="quiz-container" >
-      <AnimatedBackground /> {/* Add the animated background */}
+    <div className="ui-scope">
       {!selectedQuiz ? (
-        <div className="quiz-cards-container">
-          {data.quizzes.map((quiz) => (
-            <QuizCard
-              key={quiz.id}
-              quiz={quiz} // Pass quiz data dynamically
-              onClick={() => setSelectedQuiz(quiz)} // Handle card click
-              noOfQuestions={quiz.no_of_questions} // Pass number of questions
-              timeLimit={quiz.time} // Pass time limit
-            />
-          ))}
-        </div>
+        <>
+          <PageHeader title="Quizzes" description={`${data.quizzes.length} ${data.quizzes.length === 1 ? "quiz" : "quizzes"} available. Pick one to start.`} />
+          <div className="ui:grid ui:gap-4 ui:sm:grid-cols-2 ui:xl:grid-cols-3">
+            {data.quizzes.map((quiz) => (
+              <QuizCard
+                key={quiz.id}
+                quiz={quiz} // Pass quiz data dynamically
+                onClick={() => setSelectedQuiz(quiz)} // Handle card click
+                noOfQuestions={quiz.no_of_questions} // Pass number of questions
+                timeLimit={quiz.time} // Pass time limit
+              />
+            ))}
+          </div>
+        </>
       ) : !quizStarted ? (
-        <div className="countdown-timer">
-          <h2>Starting in {countdown}...</h2>
+        <div className="ui:grid ui:min-h-[60vh] ui:place-items-center" role="status" aria-live="polite">
+          <div className="ui:text-center">
+            <p className="ui:text-[13px] ui:font-medium ui:uppercase ui:tracking-[0.08em] ui:text-muted">{selectedQuiz.topic || "Quiz"}</p>
+            <h2 className="ui:mt-2 ui:text-[28px] ui:font-semibold ui:text-fg">Starting in {countdown}...</h2>
+            <span key={countdown} className="ui-num ui:mt-6 ui:inline-grid ui:size-24 ui:place-items-center ui:rounded-full ui:bg-primary-soft ui:text-[44px] ui:font-semibold ui:text-primary-text ui-count" aria-hidden="true">
+              {countdown}
+            </span>
+          </div>
         </div>
       ) : showResults ? (
-        <QuizResultCard
-          correct={calculateResults().correct} // Pass correct answers
-          total={calculateResults().total} // Pass total questions
-          onBackToQuizzes={resetQuiz} // Handle "Back to Quizzes" button
-          onShowReport={() => setActiveContent("assessment")} // Set activeContent to "assessment"
-        />
+        !submitResult ? (
+          <div className="ui:grid ui:min-h-[60vh] ui:place-items-center" role="status" aria-live="polite">
+            <p className="ui:text-[15px] ui:text-muted">Submitting your answers…</p>
+          </div>
+        ) : submitResult.error ? (
+          <div className="ui:grid ui:min-h-[60vh] ui:place-items-center">
+            <Panel className="ui:max-w-md ui:text-center">
+              <p role="alert" className="ui:text-[15px] ui:text-fg">{submitResult.error}</p>
+              <Button className="ui:mt-5" onClick={resetQuiz}>Back to Quizzes</Button>
+            </Panel>
+          </div>
+        ) : (
+          <QuizResultCard
+            correct={submitResult.correct} // graded by the server
+            total={submitResult.total}
+            onBackToQuizzes={resetQuiz} // Handle "Back to Quizzes" button
+            onShowReport={() => setActiveContent("assessment")} // Set activeContent to "assessment"
+          />
+        )
       ) : (
-        <div className="quiz-content">
+        <div className="ui:mx-auto ui:flex ui:max-w-[1040px] ui:flex-col ui:gap-4">
+          <div className="ui:flex ui:flex-wrap ui:items-end ui:justify-between ui:gap-3">
+            <div className="ui:min-w-0">
+              <p className="ui:text-[12.5px] ui:font-medium ui:text-muted">Quiz</p>
+              <h1 className="ui:truncate ui:text-[20px] ui:font-semibold ui:text-fg">{selectedQuiz.topic || "General Knowledge"}</h1>
+            </div>
+            <ul className="ui:flex ui:flex-wrap ui:gap-3 ui:text-[12px] ui:text-muted" aria-label="Legend">
+              <li className="ui:flex ui:items-center ui:gap-1.5"><span className="ui:size-2.5 ui:rounded-full ui:bg-success" />Answered</li>
+              <li className="ui:flex ui:items-center ui:gap-1.5"><span className="ui:size-2.5 ui:rounded-full ui:bg-primary" />Current</li>
+              <li className="ui:flex ui:items-center ui:gap-1.5"><span className="ui:size-2.5 ui:rounded-full ui:bg-danger" />Skipped</li>
+              <li className="ui:flex ui:items-center ui:gap-1.5"><span className="ui:size-2.5 ui:rounded-full ui:border ui:border-line-strong" />Not visited</li>
+            </ul>
+          </div>
+
           {/* Question Navigation */}
-          <div className="question-navigation">
+          <ol className="ui:flex ui:flex-wrap ui:gap-1.5" aria-label="Questions">
             {selectedQuiz.questions.map((_, index) => {
               const answered = isAnswered(selectedQuiz.questions[index]);
               const isCurrent = index === currentQuestionIndex;
-              const circleColor = answered
-                ? "green"
+              const state = answered
+                ? "answered"
                 : isCurrent
-                ? "yellow"
+                ? "current"
                 : index < currentQuestionIndex
-                ? "red"
-                : "gray";
+                ? "skipped"
+                : "unvisited";
 
               return (
-                <div
-                  key={index}
-                  className="question-circle"
-                  style={{ backgroundColor: circleColor }}
-                  onClick={() => goToQuestion(index)} // Restores the selected option too
-                >
-                  {index + 1}
-                </div>
+                <li key={index}>
+                  <button
+                    type="button"
+                    onClick={() => goToQuestion(index)} // Restores the selected option too
+                    aria-current={isCurrent ? "step" : undefined}
+                    aria-label={`Question ${index + 1}, ${state === "unvisited" ? "not visited" : state}`}
+                    className={`ui-num ui:grid ui:size-9 ui:place-items-center ui:rounded-full ui:border ui:text-[13px] ui:font-semibold ui:transition-colors ${STEP[state]} ${isCurrent && answered ? "ui:ring-[3px] ui:ring-success/30" : ""}`}
+                  >
+                    {index + 1}
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ol>
 
           {/* Question Card */}
           <QuestionCard
@@ -272,17 +319,22 @@ const QuizComponent = ({ setActiveContent }) => {
           />
 
           {/* Navigation Buttons */}
-          <div className="navigation-buttons">
-            <button
+          <div className="ui:flex ui:items-center ui:justify-between ui:gap-3">
+            <Button
               onClick={handlePreviousQuestion}
-              className={`prev-btn ${currentQuestionIndex === 0 ? "hidden" : ""}`}
+              className={currentQuestionIndex === 0 ? "ui:invisible" : ""}
+              aria-hidden={currentQuestionIndex === 0 || undefined}
+              tabIndex={currentQuestionIndex === 0 ? -1 : undefined}
             >
-              Previous
-            </button>
+              <ChevronLeft size={16} aria-hidden="true" /> Previous
+            </Button>
+            <span className="ui-num ui:text-[13px] ui:text-muted">
+              {currentQuestionIndex + 1} of {selectedQuiz.questions.length}
+            </span>
             {currentQuestionIndex < selectedQuiz.questions.length - 1 ? (
-              <button onClick={handleNextQuestion} className="next-btn">Next</button>
+              <Button variant="primary" onClick={handleNextQuestion}>Next <ChevronRight size={16} aria-hidden="true" /></Button>
             ) : (
-              <button onClick={handleSubmitQuiz} className="submit-btn">Submit</button>
+              <Button variant="primary" onClick={handleSubmitQuiz}><Send size={15} aria-hidden="true" /> Submit</Button>
             )}
           </div>
         </div>

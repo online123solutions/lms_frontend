@@ -34,7 +34,8 @@ apiClient.interceptors.request.use(
 
 export const fetchAdminDashboard = async (username) => {
   try {
-    const response = await apiClient.get(`/${username}`); // Remove trailing slash
+    // summary=1: skip the full user lists; the Active Learners table pages through fetchActiveUsers
+    const response = await apiClient.get(`/${username}`, { params: { summary: 1 } }); // Remove trailing slash
     console.log('Fetch admin dashboard response:', response.data);
     return ok(response.data);
   } catch (error) {
@@ -267,8 +268,9 @@ export const updateMicroPlanner = async (planner) => {
   }
 };
 
-export async function trainingService() {
-  const res = await apiClient.get("/training-report/");
+// With params.page the response is { count, next, previous, results, departments }
+export async function trainingService(params) {
+  const res = await apiClient.get("/training-report/", { params });
   return res.data;
 }
 
@@ -490,6 +492,16 @@ export const adminAddComment = async (id, message) => {
   fd.append("message", message);
   const { data } = await apiClient.post(`${base}${id}/comment/`, fd);
   return data;
+};
+
+// Paginated: params = { page, search } -> { count, next, previous, results }
+export const fetchActiveUsers = async (params = {}) => {
+  try {
+    const res = await apiClient.get('/active-users/', { params });
+    return ok(res.data);
+  } catch (e) {
+    return fail(e?.response?.data?.error || e.message);
+  }
 };
 
 export const fetchAdminTrainers = async () => {

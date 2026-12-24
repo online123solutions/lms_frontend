@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Modal, Button, Form, Spinner, Alert } from "react-bootstrap";
+import { Modal, Button, Form, Spinner } from "react-bootstrap";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "../../utils/css/Trainer CSS/Macroplanner.css";
 import {
@@ -8,6 +8,11 @@ import {
   updateMacroPlanner,
   fetchDepartments,
 } from "../../api/adminAPIservice";
+import { Plus, Pencil } from "lucide-react";
+import { PageHeader, Panel, Button as UiButton } from "../../components/ui";
+import {
+  PlannerToolbar, FilterSelect, PlannerTable, EmptyRow, PlannerLoading, PlannerError, ModeBadge, tdClass,
+} from "../../components/planner/PlannerParts";
 
 const durationOptions = [
   "1 Month","2 Months","3 Months","4 Months","5 Months","6 Months"
@@ -129,102 +134,71 @@ const MacroPlanner = () => {
   };
 
   return (
-    <div className="macro-planner">
-      {/* Dark header bar like your screenshot */}
-      <div className="d-flex justify-content-between align-items-center mb-4 header">
-        <h2 className="fw-bold text-white">
-          <i className="bi bi-calendar" style={{ color: "#FFFFFF" }}></i> Road Map
-        </h2>
+    <div className="ui-scope">
+      <PageHeader
+        title="Road Map"
+        description="Training road map by duration, department and module."
+        actions={
+          <UiButton variant="primary" onClick={() => handleShowModal()}>
+            <Plus size={16} aria-hidden="true" /> Add Road Map
+          </UiButton>
+        }
+      />
 
-        <div className="d-flex gap-2">
-          <Form.Select
-            className="mp-select"
-            onChange={(e) => setSelectedDepartment(e.target.value)}
-            value={selectedDepartment}
-            aria-label="Filter by Department"
-          >
-            <option value="">All Departments</option>
-            {departments.map((dept) => (
-              <option key={dept.value} value={dept.value}>{dept.label}</option>
-            ))}
-          </Form.Select>
-          
-          <Button variant="info macro-btn" className="mp-add" onClick={() => handleShowModal()}>
-              <i className="bi bi-plus-circle me-2"></i>
-              Add Road Map
-            </Button>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="text-center my-5">
-          <Spinner animation="border" variant="primary" />
-        </div>
-      ) : error ? (
-        <Alert variant="danger" className="my-3">{error}</Alert>
-      ) : (
-        <div className="table-responsive">
-          <table className="macro-planner-table">
-            <thead>
-              <tr>
-                <th>
-                  <div className="d-flex flex-column">
-                    <span>Duration</span>
-                    <Form.Select
-                      className="form-select form-select-sm mt-1"
-                      onChange={(e) => setSelectedWeek(e.target.value)}
-                      value={selectedWeek}
-                      style={{ fontSize: '0.875rem', padding: '0.25rem 0.5rem' }}
-                    >
-                      <option value="">All Weeks</option>
-                      {weekOptions.map((week) => (
-                        <option key={week} value={week}>
-                          {week}
-                        </option>
-                      ))}
-                    </Form.Select>
-                  </div>
-                </th>
-                <th>Department</th>
-                <th>Module</th>
-                <th>Mode</th>
-                <th>Modify</th>
-              </tr>
-            </thead>
-            <tbody>
+      <Panel>
+        {loading ? (
+          <PlannerLoading />
+        ) : error ? (
+          <PlannerError>{error}</PlannerError>
+        ) : (
+          <>
+            <PlannerToolbar count={filteredPlanners.length}>
+              <FilterSelect
+                id="roadmap-department"
+                label="Department"
+                onChange={(e) => setSelectedDepartment(e.target.value)}
+                value={selectedDepartment}
+                aria-label="Filter by Department"
+              >
+                <option value="">All Departments</option>
+                {departments.map((dept) => (
+                  <option key={dept.value} value={dept.value}>{dept.label}</option>
+                ))}
+              </FilterSelect>
+              <FilterSelect id="roadmap-week" label="Week" onChange={(e) => setSelectedWeek(e.target.value)} value={selectedWeek}>
+                <option value="">All Weeks</option>
+                {weekOptions.map((week) => (
+                  <option key={week} value={week}>
+                    {week}
+                  </option>
+                ))}
+              </FilterSelect>
+            </PlannerToolbar>
+            <PlannerTable label="Road Map" headers={["Duration", "Department", "Module", "Mode", "Modify"]}>
               {filteredPlanners.length > 0 ? (
                 filteredPlanners.map((planner) => (
                   <tr key={planner.id}>
-                    {/* <td className="fw-medium">{planner.week}</td> */}
-                    <td>{planner.duration}</td>
-                    <td>{planner.department}</td>
-                    <td className="truncate">{planner.module}</td>
-                    <td>{planner.mode}</td>
-                    <td>
-                      <Button
-                        variant="outline-primary"
-                        size="sm"
-                        onClick={() => handleShowModal(planner)}
-                      >
-                        <i className="bi bi-pencil"></i> Edit
-                      </Button>
+                    <td className={`${tdClass} ui:whitespace-nowrap`}>{planner.duration}</td>
+                    <td className={tdClass}>{planner.department}</td>
+                    <td className={`${tdClass} ui:font-medium`}>{planner.module}</td>
+                    <td className={tdClass}><ModeBadge mode={planner.mode} /></td>
+                    <td className={tdClass}>
+                      <UiButton size="sm" onClick={() => handleShowModal(planner)} aria-label={`Edit ${planner.module || "road map"}`}>
+                        <Pencil size={14} aria-hidden="true" /> Edit
+                      </UiButton>
                     </td>
                   </tr>
                 ))
               ) : (
-                <tr>
-                  <td colSpan="6" className="text-center text-muted py-4">
-                    No Macroplanner found for selected filters.
-                  </td>
-                </tr>
+                <EmptyRow colSpan={5}>No Macroplanner found for selected filters.</EmptyRow>
               )}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </PlannerTable>
+          </>
+        )}
+      </Panel>
 
       {/* Modal */}
-      <Modal show={showModal} onHide={handleCloseModal} centered>
+      <Modal show={showModal} onHide={handleCloseModal} centered className="ui-modal">
         <Modal.Header closeButton>
           <Modal.Title>{currentPlanner ? "Modify MacroPlanner" : "Add MacroPlanner"}</Modal.Title>
         </Modal.Header>

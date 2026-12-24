@@ -1,5 +1,5 @@
 // UIcomponents/trainer/TrainerQueries.jsx
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getTrainerQueries,
   respondToTrainerQuery,
@@ -8,6 +8,12 @@ import {
 
 // Reuse your existing Trainee chat styles
 import "../../utils/css/Trainer CSS/trainerchat.css";
+import { ArrowLeft, Inbox, MessagesSquare, UserCheck } from "lucide-react";
+import { PageHeader, Badge, Button as UiButton, fieldClass } from "../../components/ui";
+import { SearchField, FilterSelect } from "../../components/ui/DataTable";
+import { ChatFrame, ListScroll, QueryListItem, PaneMessage, ThreadHeader, MessageArea, Bubble, Composer } from "../../components/chat/ChatParts";
+import { NotifyPager } from "../../components/notify/NotifyParts";
+import useDebouncedValue from "../../utils/useDebouncedValue";
 
 // If you already keep username/role/department in LS, we’ll use that for convenience
 const currentUsername = (localStorage.getItem("username") || "").trim();
@@ -34,24 +40,42 @@ export default function TrainerQueries() {
 
   const listEndRef = useRef(null);
 
+  // Paging; search and filters are applied on the server
+  const [page, setPage] = useState(1);
+  const [count, setCount] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const debouncedSearch = useDebouncedValue(search.trim());
+  const paramsRef = useRef({});
+  paramsRef.current = {
+    page,
+    search: debouncedSearch || undefined,
+    department: depFilter || undefined,
+    category: catFilter || undefined,
+    assigned: assignFilter === "all" ? undefined : assignFilter,
+  };
+  const setFilter = (setter) => (e) => { setter(e.target.value); setPage(1); };
+
   useEffect(() => {
     fetchAll();
     const t = setInterval(fetchAll, 10000);
     return () => clearInterval(t);
-  }, []);
+  }, [page, debouncedSearch, depFilter, catFilter, assignFilter]);
 
   useEffect(() => {
     if (listEndRef.current) listEndRef.current.scrollIntoView({ behavior: "smooth" });
   }, [selectedQuery]);
 
   async function fetchAll() {
+    const params = paramsRef.current;
     try {
-      const data = await getTrainerQueries();
-      setQueries(data || []);
-      if (selectedQuery && data?.length) {
-        const fresh = data.find((q) => q.id === selectedQuery.id);
-        if (fresh) setSelectedQuery(fresh);
-      }
+      const data = await getTrainerQueries(params);
+      // filters/page changed while loading: a newer request will fill the list
+      if (JSON.stringify(params) !== JSON.stringify(paramsRef.current)) return;
+      const rows = data?.results || [];
+      setQueries(rows);
+      setCount(data?.count || 0);
+      setHasNext(Boolean(data?.next));
+      setSelectedQuery((cur) => (cur && rows.find((q) => q.id === cur.id)) || cur);
     } catch (e) {
       console.error("Failed to load trainer queries:", e);
     }
@@ -76,43 +100,6 @@ export default function TrainerQueries() {
     if (type === "trainee") return query.raised_by === currentUsername ? "You" : (query.raised_by || "Trainee/Employee");
     return resp.responder_username === currentUsername ? "You" : (resp.responder_username || "Trainer");
   }
-  const bubbleClass = (who) => (who === "Trainer" || who === "You" ? "trainer" : "trainee");
-
-  // Derived filtered list
-  const filtered = useMemo(() => {
-    let r = queries.slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      r = r.filter(
-        (x) =>
-          (x.question || "").toLowerCase().includes(q) ||
-          (x.raised_by || "").toLowerCase().includes(q) ||
-          (x.category || "").toLowerCase().includes(q) ||
-          (x.department || "").toLowerCase().includes(q)
-      );
-    }
-    if (depFilter) r = r.filter((x) => (x.department || "") === depFilter);
-    if (catFilter) r = r.filter((x) => (x.category || "") === catFilter);
-
-    if (assignFilter === "unassigned") {
-      r = r.filter((x) => !x.assigned_trainer_username && !x.assigned_trainer);
-    } else if (assignFilter === "mine") {
-      r = r.filter(
-        (x) =>
-          (x.assigned_trainer_username || "").toLowerCase() === currentUsername.toLowerCase() ||
-          (x.assigned_trainer || "").toString().toLowerCase() === currentUsername.toLowerCase()
-      );
-    } else if (assignFilter === "others") {
-      r = r.filter(
-        (x) =>
-          x.assigned_trainer_username &&
-          x.assigned_trainer_username.toLowerCase() !== currentUsername.toLowerCase()
-      );
-    }
-
-    return r;
-  }, [queries, search, depFilter, catFilter, assignFilter]);
 
   function onReplyKeyDown(e) {
   if (e.key === "Enter" && !e.shiftKey) {
@@ -215,215 +202,178 @@ async function assignToMe() {
   }
 
   return (
-    <div className="trainer-queries">
-      <div className="d-flex justify-content-between align-items-center mb-4 header">
-        <h2 className="fw-bold text-white m-0">
-          <i className="bi bi-chat-left-text" style={{ color: "#FFFFFF" }}></i>
-          {" "}
-          Trainer Queries
-        </h2>
-        <div className="d-flex align-items-center gap-2">
-          {selectedQuery && (
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              onClick={() => setSelectedQuery(null)}
-              aria-label="Back to list"
-            >
-              ← Back to list
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="ui-scope">
+      <PageHeader
+        title="Trainer Queries"
+        description="Questions raised by trainees and employees. Pick one to read the thread and reply."
+        actions={
+          selectedQuery && (
+            <UiButton onClick={() => setSelectedQuery(null)} aria-label="Back to list">
+              <ArrowLeft size={15} aria-hidden="true" /> Back to list
+            </UiButton>
+          )
+        }
+      />
 
-        <div className="queries-content">
-          {/* LEFT: List & Filters */}
-          <aside className="queries-sidebar">
-            <div className="queries-search">
-              <input
-                type="text"
-                className="form-control"
+      <ChatFrame
+        list={
+          <>
+            {/* LEFT: List & Filters */}
+            <div className="ui:flex ui:flex-col ui:gap-2.5 ui:border-b ui:border-line ui:p-3">
+              <SearchField
+                id="tq-search"
+                label="Search queries"
+                className="ui:sm:w-full"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={setFilter(setSearch)}
                 placeholder="Search by text, user, category, department…"
               />
+              <div className="ui:grid ui:grid-cols-2 ui:gap-2">
+                <FilterSelect id="tq-dep" label="Department" className="ui:sm:w-full" value={depFilter} onChange={setFilter(setDepFilter)}>
+                  <option value="">All Departments</option>
+                  {DEPARTMENTS.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </FilterSelect>
+                <FilterSelect id="tq-cat" label="Category" className="ui:sm:w-full" value={catFilter} onChange={setFilter(setCatFilter)}>
+                  <option value="">All Categories</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>
+                  ))}
+                </FilterSelect>
+                <FilterSelect id="tq-assign" label="Assigned" className="ui:col-span-2 ui:sm:w-full" value={assignFilter} onChange={setFilter(setAssignFilter)}>
+                  <option value="all">All</option>
+                  <option value="unassigned">Unassigned</option>
+                  <option value="mine">Assigned to Me</option>
+                  <option value="others">Assigned to Others</option>
+                </FilterSelect>
+              </div>
             </div>
 
-            <div className="filter-bar">
-                <div className="filter">
-                    <label>Department</label>
-                    <select value={depFilter} onChange={(e) => setDepFilter(e.target.value)}>
-                    <option value="">All Departments</option>
-                    {DEPARTMENTS.map((d) => (
-                        <option key={d} value={d}>{d}</option>
-                    ))}
-                    </select>
-                </div>
-
-                <div className="filter">
-                    <label>Category</label>
-                    <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
-                    <option value="">All Categories</option>
-                    {CATEGORIES.map((c) => (
-                        <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>
-                    ))}
-                    </select>
-                </div>
-
-                <div className="filter">
-                    <label>Assigned</label>
-                    <select value={assignFilter} onChange={(e) => setAssignFilter(e.target.value)}>
-                    <option value="all">All</option>
-                    <option value="unassigned">Unassigned</option>
-                    <option value="mine">Assigned to Me</option>
-                    <option value="others">Assigned to Others</option>
-                    </select>
-                </div>
-                </div>
-
-            {filtered.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-emoji">📥</div>
-                <div>No queries match your filters</div>
+            <ListScroll>
+              {queries.length === 0 ? ( /* searched, filtered and sorted (newest first) by the server */
+                <PaneMessage icon={Inbox} title="No queries match your filters" />
+              ) : (
+                <ul aria-label="Queries">
+                  {queries.map((q) => (
+                    <QueryListItem
+                      key={q.id}
+                      active={selectedQuery?.id === q.id}
+                      onClick={() => setSelectedQuery(q)}
+                      title={`${q.raised_by || "User"} · ${q.category || "general"}`}
+                      sub={q.question || "No question"}
+                      metaLeft={q.assigned_trainer_username ? `Assigned: ${q.assigned_trainer_username}` : "Unassigned"}
+                      metaRight={timeAgo(q.created_at)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </ListScroll>
+            {count > 0 && (
+              <div className="ui:border-t ui:border-line ui:px-3 ui:pb-3">
+                <NotifyPager
+                  shown={queries.length}
+                  count={count}
+                  page={page}
+                  canPrev={page > 1}
+                  canNext={hasNext}
+                  onPrev={() => setPage((p) => p - 1)}
+                  onNext={() => setPage((p) => p + 1)}
+                />
               </div>
-            ) : (
-              <ul className="list-items">
-                {filtered.map((q) => (
-                  <li
-                    key={q.id}
-                    className={`chat-list-item ${selectedQuery?.id === q.id ? "active" : ""}`}
-                    onClick={() => setSelectedQuery(q)}
-                  >
-                    <div className="item-title">
-                      {(q.raised_by || "User")} · {q.category || "general"}
-                    </div>
-                    <div className="item-sub">{q.question || "No question"}</div>
-                    <div className="item-meta">
-                      <span className="meta-left">
-                        {q.assigned_trainer_username
-                          ? `Assigned: ${q.assigned_trainer_username}`
-                          : "Unassigned"}
-                      </span>
-                      <span className="meta-right">{timeAgo(q.created_at)}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
             )}
-          </aside>
-
-          {/* RIGHT: Thread */}
-          <main className="chat-main">
-            {!selectedQuery ? (
-              <div className="empty-state card">
-                <div className="empty-emoji">👈</div>
-                <div>Select a query from the list to view and respond</div>
-                {currentDepartment && (
-                  <div className="tips">
-                    Tip: you’re in <b>{currentDepartment}</b> — use filters to narrow results.
-                  </div>
-                )}
+          </>
+        }
+      >
+        {/* RIGHT: Thread */}
+        {!selectedQuery ? (
+          <PaneMessage icon={MessagesSquare} title="Select a query from the list to view and respond">
+            {currentDepartment && (
+              <>Tip: you’re in <b className="ui:text-fg">{currentDepartment}</b> — use filters to narrow results.</>
+            )}
+          </PaneMessage>
+        ) : (
+          <>
+            <ThreadHeader
+              title={selectedQuery.question?.slice(0, 140) || `Query #${selectedQuery.id}`}
+              sub={`${selectedQuery.raised_by || "User"} • ${new Date(selectedQuery.created_at).toLocaleString()}`}
+            >
+              {/* Assign controls */}
+              <div className="ui:flex ui:flex-wrap ui:items-center ui:gap-2">
+                <Badge className="ui:mr-auto">
+                  Assigned: {selectedQuery.assigned_trainer_username || selectedQuery.assigned_trainer || "—"}
+                </Badge>
+                <label htmlFor="tq-assign-input" className="ui:sr-only">Trainer username or id</label>
+                <input
+                  id="tq-assign-input"
+                  className={`${fieldClass} ui:h-9 ui:max-w-60 ui:text-[13px]`}
+                  placeholder="trainer username / id"
+                  value={assignValue}
+                  onChange={(e) => setAssignValue(e.target.value)}
+                />
+                <UiButton
+                  size="sm"
+                  className="ui:h-9"
+                  onClick={() => assignTo(assignValue)}
+                  disabled={!assignValue?.trim() || assignBusy}
+                  title="Assign to the entered trainer"
+                >
+                  Assign
+                </UiButton>
+                <UiButton
+                  size="sm"
+                  variant="primary"
+                  className="ui:h-9"
+                  onClick={assignToMe}
+                  disabled={assignBusy}
+                  title="Assign this query to me"
+                >
+                  <UserCheck size={14} aria-hidden="true" /> Assign to Me
+                </UiButton>
               </div>
-            ) : (
-              <>
-                {/* Header */}
-                <div className="thread-header">
-                  <div className="thread-title">
-                    {selectedQuery.question?.slice(0, 140) || `Query #${selectedQuery.id}`}
-                  </div>
-                  <div className="thread-sub">
-                    {(selectedQuery.raised_by || "User")} •{" "}
-                    {new Date(selectedQuery.created_at).toLocaleString()}
-                  </div>
+            </ThreadHeader>
 
-                  {/* Assign controls */}
-                    <div className="assign-row">
-                        <div className="assign-left">
-                            <span className="chip chip-dark">
-                            Assigned: {selectedQuery.assigned_trainer_username || selectedQuery.assigned_trainer || "—"}
-                            </span>
-                        </div>
+            {/* Messages */}
+            <MessageArea>
+              {/* Root question */}
+              <Bubble
+                initials={(selectedQuery.raised_by || "U").slice(0, 1).toUpperCase()}
+                name={selectedQuery.raised_by || "Unknown User"}
+                meta={`${selectedQuery.raised_by || "User"} · ${timeAgo(selectedQuery.created_at)}`}
+              >
+                {selectedQuery.question}
+              </Bubble>
 
-                        <div className="assign-controls">
-                            <input
-                            className="assign-input"
-                            placeholder="trainer username / id"
-                            value={assignValue}
-                            onChange={(e) => setAssignValue(e.target.value)}
-                            />
-                            <button
-                            className="btn-outline assign-btn"
-                            onClick={() => assignTo(assignValue)}
-                            disabled={!assignValue?.trim() || assignBusy}
-                            title="Assign to the entered trainer"
-                            >
-                            Assign
-                            </button>
-                            <button
-                            className="btn-primary assign-btn"
-                            onClick={assignToMe}
-                            disabled={assignBusy}
-                            title="Assign this query to me"
-                            >
-                            Assign to Me
-                            </button>
-                        </div>
-                    </div>
-                </div>
+              {/* Responses */}
+              {selectedQuery.responses?.map((r, idx) => {
+                const who = whoForResponse(r, selectedQuery);
+                const side = who === "Trainer" || who === "You" ? "right" : "left";
+                const name =
+                  who === "You"
+                    ? currentUsername
+                    : r.responder_username || who || "Trainer";
+                const initials = (name || "U").slice(0, 1).toUpperCase();
+                return (
+                  <Bubble key={r.id || idx} mine={side === "right"} initials={initials} name={name} meta={`${name} · ${timeAgo(r.responded_at)}`}>
+                    {r.response}
+                  </Bubble>
+                );
+              })}
+              <div ref={listEndRef} />
+            </MessageArea>
 
-                {/* Messages */}
-                <div className="message-area">
-                  {/* Root question */}
-                  <div className="bubble-row left">
-                    <div className="avatar" title={selectedQuery.raised_by || "Unknown User"}>
-                      {(selectedQuery.raised_by || "U").slice(0, 1).toUpperCase()}
-                    </div>
-                    <div className="bubble trainee">
-                      <div className="bubble-text">{selectedQuery.question}</div>
-                      <div className="bubble-meta">
-                        {(selectedQuery.raised_by || "User")} · {timeAgo(selectedQuery.created_at)}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Responses */}
-                  {selectedQuery.responses?.map((r, idx) => {
-                    const who = whoForResponse(r, selectedQuery);
-                    const side = who === "Trainer" || who === "You" ? "right" : "left";
-                    const name =
-                      who === "You"
-                        ? currentUsername
-                        : r.responder_username || who || "Trainer";
-                    const initials = (name || "U").slice(0, 1).toUpperCase();
-                    return (
-                      <div key={r.id || idx} className={`bubble-row ${side}`}>
-                        <div className="avatar" title={name}>{initials}</div>
-                        <div className={`bubble ${bubbleClass(who)}`}>
-                          <div className="bubble-text">{r.response}</div>
-                          <div className="bubble-meta">
-                            {name} · {timeAgo(r.responded_at)}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  <div ref={listEndRef} />
-                </div>
-
-                {/* Composer */}
-                <div className="reply-box sticky">
-                  <input
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    onKeyDown={onReplyKeyDown}
-                    placeholder="Type your reply and press Enter…"
-                  />
-                  <button className="btn-primary" onClick={handleReply}>Send</button>
-                </div>
-              </>
-            )}
-          </main>
-        </div>
+            {/* Composer */}
+            <Composer
+              id="tq-reply"
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              onKeyDown={onReplyKeyDown}
+              onSend={handleReply}
+              placeholder="Type your reply and press Enter…"
+            />
+          </>
+        )}
+      </ChatFrame>
     </div>
   );
 }

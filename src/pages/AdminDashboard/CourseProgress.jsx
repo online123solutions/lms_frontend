@@ -2,6 +2,19 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchAdminLessonRows } from "../../api/adminAPIservice";
 import "../../utils/css/Trainer CSS/TrainerProgress.css";
+import { Gauge, BookOpen, Users } from "lucide-react";
+import { PageHeader, Panel, Badge as UiBadge, ProgressBar, InlineError, EmptyState, KpiStrip, KpiCell } from "../../components/ui";
+import { DataTable, TableLoading, tdClass } from "../../components/ui/DataTable";
+
+const tdMid = tdClass.replace("ui:align-top", "ui:align-middle");
+const when = (L) =>
+  L.completed_at
+    ? new Date(L.completed_at).toLocaleString()
+    : L.started_at
+    ? new Date(L.started_at).toLocaleString()
+    : L.last_accessed_at
+    ? new Date(L.last_accessed_at).toLocaleString()
+    : "—";
 
 const toArray = (d) =>
   Array.isArray(d)
@@ -26,7 +39,7 @@ const Badge = ({ status }) => {
     s === "in_progress"
       ? "In Progress"
       : (s || "—").replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  return <span className={`badge badge-${tone}`}>{label}</span>;
+  return <UiBadge tone={tone === "secondary" ? "neutral" : tone}>{label}</UiBadge>;
 };
 
 export default function CourseProgress() {
@@ -158,161 +171,96 @@ export default function CourseProgress() {
     return { avg, courses: courses.length, trainers };
   }, [courses]);
 
-  if (loading) return <div className="loader">Loading...</div>;
-  if (err) return <div className="error">{err}</div>;
+  if (loading) return <div className="ui-scope"><PageHeader title="Course Progress" /><Panel><TableLoading /></Panel></div>;
+  if (err) return <div className="ui-scope"><PageHeader title="Course Progress" /><InlineError>{err}</InlineError></div>;
 
   return (
-    <div className="training-report-container mt-2 mb-4 shadow-none rounded">
-      <div className="report-card">
-        <h2 className="report-title m-0">
-          <i className="bi bi-bar-chart-line-fill" style={{ color: "#FFFFFF" }}></i>{" "}
-          Admin · Course Progress
-        </h2>
+    <div className="ui-scope">
+      <PageHeader title="Course Progress" description="Lesson completion per course, broken down by trainer." />
 
-        <div className="overall-wrap">
-          <div className="overall-chip">
-            Avg Completion
-            <span className="overall-value">{overall.avg}%</span>
-          </div>
-          <div className="overall-mini">
-            {overall.courses} courses · {overall.trainers} trainers
-          </div>
-        </div>
+      <KpiStrip className="ui:mb-4 ui:md:grid-cols-3">
+        <KpiCell icon={Gauge} label="Avg Completion" value={`${overall.avg}%`} />
+        <KpiCell icon={BookOpen} label="Courses" value={overall.courses} />
+        <KpiCell icon={Users} label="Trainers" value={overall.trainers} />
+      </KpiStrip>
 
-        <div className="mt-3">
-          {!courses.length ? (
-            <p className="no-data">No data.</p>
-          ) : (
-            courses.map((course) => (
-              <section key={course.courseId} className="mb-4 course-block">
-                {/* Course header */}
-                {/* === Course header === */}
-                <div className="course-header is-admin">
-                <div className="course-title">
-                    <div className="course-line">
-                    <strong className="mono course-code">
-                        {course.courseCode || `course_${course.courseId}`}
-                    </strong>
-                    {course.courseName && <span className="divider">·</span>}
-                    <span className="course-name">{course.courseName || "Intro to Course"}</span>
-                    </div>
-
-                    <div className="muted-line">
-                    <span className="muted">{course.trainerCount} trainer{course.trainerCount !== 1 ? "s" : ""}</span>
-                    <span className="dot" />
-                    <span className="muted">{course.totalLessonsObserved} observed lessons</span>
-                    </div>
-                </div>
-
-                <div className="course-stats">
-                    <div className="progress slim pretty">
-                    <div
-                        className="progress-bar"
-                        role="progressbar"
-                        style={{ width: `${course.avgPercent}%` }}
-                        aria-valuenow={course.avgPercent}
-                        aria-valuemin="0"
-                        aria-valuemax="100"
-                    />
-                    </div>
-                    <div className="pill-value">{course.avgPercent}%</div>
-                </div>
-                </div>
-
-
-                {/* Trainer breakdown table */}
-                <div className="table-wrapper table-responsive mt-2">
-                  <table className="report-table bordered table-hover">
-                    <thead>
+      {!courses.length ? (
+        <Panel><EmptyState title="No data." /></Panel>
+      ) : (
+        <div className="ui:flex ui:flex-col ui:gap-4">
+          {courses.map((course) => (
+            <Panel
+              key={course.courseId}
+              as="section"
+              title={
+                <span className="ui:flex ui:flex-wrap ui:items-baseline ui:gap-x-2">
+                  <span className="ui-num">{course.courseCode || `course_${course.courseId}`}</span>
+                  {course.courseName && <span aria-hidden="true" className="ui:opacity-60">·</span>}
+                  <span>{course.courseName || "Intro to Course"}</span>
+                </span>
+              }
+              description={`${course.trainerCount} trainer${course.trainerCount !== 1 ? "s" : ""} · ${course.totalLessonsObserved} observed lessons`}
+              actions={
+                <span className="ui-num ui:rounded-full ui:bg-white/15 ui:px-3 ui:py-1 ui:text-[14px] ui:font-semibold ui:text-on-brand" aria-label={`Average completion ${course.avgPercent}%`}>
+                  {course.avgPercent}%
+                </span>
+              }
+            >
+              <DataTable label={`Trainers for ${course.courseName || course.courseCode || course.courseId}`} minWidth={640} headers={["Trainer", "Department", "Completed", "Percent"]}>
+                {course.trainers
+                  .sort(
+                    (a, b) =>
+                      b.percent - a.percent ||
+                      String(a.trainer).localeCompare(String(b.trainer))
+                  )
+                  .map((t) => (
+                    <React.Fragment key={`${course.courseId}-${t.trainerId}`}>
                       <tr>
-                        <th>Trainer</th>
-                        <th>Department</th>
-                        <th style={{ width: 130, textAlign: "right" }}>Completed</th>
-                        <th style={{ width: 140 }}>Percent</th>
+                        <td className={`${tdMid} ui:font-medium`}>{t.trainer}</td>
+                        <td className={tdMid}>{t.dept}</td>
+                        <td className={`${tdMid} ui-num`}>{t.completed} / {t.total}</td>
+                        <td className={`${tdMid} ui:w-[220px]`}>
+                          <div className="ui:flex ui:items-center ui:gap-3">
+                            <ProgressBar value={t.percent} label={`${t.trainer} completion`} className="ui:flex-1" />
+                            <span className="ui-num ui:w-10 ui:text-right ui:text-[12.5px] ui:font-semibold">{t.percent}%</span>
+                          </div>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {course.trainers
-                        .sort(
-                          (a, b) =>
-                            b.percent - a.percent ||
-                            String(a.trainer).localeCompare(String(b.trainer))
-                        )
-                        .map((t) => (
-                          <React.Fragment key={`${course.courseId}-${t.trainerId}`}>
-                            <tr>
-                              <td>{t.trainer}</td>
-                              <td className="mono">{t.dept}</td>
-                              <td className="mono" style={{ textAlign: "right" }}>
-                                {t.completed} / {t.total}
-                              </td>
-                              <td>
-                                <div className="progress tiny">
-                                  <div
-                                    className="progress-bar"
-                                    role="progressbar"
-                                    style={{ width: `${t.percent}%` }}
-                                    aria-valuenow={t.percent}
-                                    aria-valuemin="0"
-                                    aria-valuemax="100"
-                                  >
-                                    {t.percent}%
-                                  </div>
-                                </div>
-                              </td>
-                            </tr>
 
-                            {/* Expanded: raw lesson rows for this trainer/course with names */}
-                            <tr>
-                              <td colSpan={4} style={{ background: "#fafafa" }}>
-                                <div className="text-muted small">
-                                  {t.lessons.length ? (
-                                    <div className="lesson-rows">
-                                      <div className="lesson-rows-title">Lesson rows:</div>
-                                      <div className="lesson-rows-grid">
-                                        {t.lessons.map((L) => (
-                                          <div key={`${t.trainerId}-${L.lessonId}`} className="lesson-row-pill pretty">
-                                            <div className="pill-left">
-                                                <span className="pill-title">{L.lessonName || `#${L.lessonId}`}</span>
-                                                <Badge status={L.status} />
-                                            </div>
-                                            <div className="pill-right">
-                                                {/* <span className="mono strong">{L.percent}%</span> */}
-                                                <span className="muted">
-                                                {L.completed_at
-                                                    ? new Date(L.completed_at).toLocaleString()
-                                                    : L.started_at
-                                                    ? new Date(L.started_at).toLocaleString()
-                                                    : L.last_accessed_at
-                                                    ? new Date(L.last_accessed_at).toLocaleString()
-                                                    : "—"}
-                                                </span>
-                                            </div>
-                                            </div>
-
-                                        ))}
-                                      </div>
+                      {/* Lesson rows for this trainer/course */}
+                      <tr>
+                        <td colSpan={4} className="ui:bg-subtle ui:px-4 ui:py-3">
+                          {t.lessons.length ? (
+                            <div>
+                              <div className="ui:mb-2 ui:text-[12px] ui:font-medium ui:text-muted">Lesson rows:</div>
+                              <ul className="ui:grid ui:gap-2 ui:sm:grid-cols-2 ui:xl:grid-cols-3">
+                                {t.lessons.map((L) => (
+                                  <li key={`${t.trainerId}-${L.lessonId}`} className="ui:flex ui:items-center ui:justify-between ui:gap-3 ui:rounded-control ui:border ui:border-line ui:bg-surface ui:px-3 ui:py-2">
+                                    <div className="ui:min-w-0">
+                                      <div className="ui:truncate ui:text-[13px] ui:font-medium ui:text-fg">{L.lessonName || `#${L.lessonId}`}</div>
+                                      <div className="ui:text-[11.5px] ui:text-muted">{when(L)}</div>
                                     </div>
-                                  ) : (
-                                    <em>No lesson rows</em>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          </React.Fragment>
-                        ))}
-                    </tbody>
-                  </table>
-                  <div className="text-muted small mt-2">
-                    {course.trainerCount} trainer record
-                    {course.trainerCount !== 1 ? "s" : ""}
-                  </div>
-                </div>
-              </section>
-            ))
-          )}
+                                    <Badge status={L.status} />
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : (
+                            <em className="ui:text-[12.5px] ui:text-muted">No lesson rows</em>
+                          )}
+                        </td>
+                      </tr>
+                    </React.Fragment>
+                  ))}
+              </DataTable>
+              <p className="ui:border-t ui:border-line ui:px-5 ui:py-2.5 ui:text-[12px] ui:text-muted">
+                {course.trainerCount} trainer record
+                {course.trainerCount !== 1 ? "s" : ""}
+              </p>
+            </Panel>
+          ))}
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -312,8 +312,9 @@ export const fetchLMSEngagement = async ({ month } = {}) => {
   }
 };
 
-export async function getTrainerQueries() {
-  const res = await apiClient.get("/queries/");
+// With params.page the response is { count, next, previous, results }
+export async function getTrainerQueries(params) {
+  const res = await apiClient.get("/queries/", { params });
   return res.data;
 }
 
@@ -387,8 +388,9 @@ export async function sendTrainerNotification(notificationData) {
   }
 }
 
-export async function trainingService() {
-  const res = await apiClient.get("/training-report/");
+// With params.page the response is { count, next, previous, results, departments }
+export async function trainingService(params) {
+  const res = await apiClient.get("/training-report/", { params });
   return res.data;
 }
 

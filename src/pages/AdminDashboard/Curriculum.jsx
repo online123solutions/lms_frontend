@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { fetchLessons, fetchCourses, fetchAdminDashboard } from "../../api/adminAPIservice";
 import "../../utils/css/Trainer CSS/Curriculum.css";
+import { Panel, PageHeader, Select, Skeleton, InlineError } from "../../components/ui";
+import { LessonMaterials, LessonViewer } from "../../components/course/CurriculumParts";
 
 const IS_DEV = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 const DEV_API = `${window.location.protocol}//${window.location.hostname}:8000`;
@@ -200,133 +202,97 @@ const Courses = () => {
     setViewerUrl(vUrl);
   };
 
-  if (loading) return <p>Loading...</p>;
-  if (error) return <p>Error: {error}</p>;
+  if (loading) {
+    return (
+      <div className="ui-scope">
+        <PageHeader title="Curriculum" />
+        <div className="ui:grid ui:gap-5 ui:xl:grid-cols-[340px_minmax(0,1fr)]">
+          <Panel bodyClassName="ui:flex ui:flex-col ui:gap-3 ui:p-5" aria-label="Loading...">
+            <Skeleton className="ui:h-4 ui:w-24" />
+            <Skeleton className="ui:h-10 ui:w-full" />
+            <Skeleton className="ui:h-10 ui:w-full" />
+          </Panel>
+          <Panel bodyClassName="ui:p-5"><Skeleton className="ui:h-[420px] ui:w-full" /></Panel>
+        </div>
+      </div>
+    );
+  }
+  if (error) return <div className="ui-scope"><Panel><InlineError>Error: {error}</InlineError></Panel></div>;
 
   return (
-    <div className="container1">
-      <aside className="sidebar1">
-        <h2>Curriculum</h2>
+    <div className="ui-scope">
+      <PageHeader title="Curriculum" description="Browse lesson plans, slides and tutorial videos by department and subject." />
 
-        <select
-          value={selectedDepartment}
-          onChange={(e) => setSelectedDepartment(e.target.value)}
-        >
-          <option value="">Select a Department</option>
-          {departments.map((dept) => (
-            <option key={dept.id} value={dept.name}>
-              {dept.name}
-            </option>
-          ))}
-        </select>
-        
-        {/* Debug info */}
-        <div style={{ fontSize: '12px', color: '#666', marginTop: '10px' }}>
-          Debug: {departments.length} unique departments found
-        </div>
-
-        {selectedDepartment && (
-          <select
-            value={selectedSubject}
-            onChange={(e) => setSelectedSubject(e.target.value)}
+      <div className="ui:grid ui:grid-cols-1 ui:items-start ui:gap-5 ui:xl:grid-cols-[340px_minmax(0,1fr)]">
+        <Panel title="Select a lesson" bodyClassName="ui:flex ui:flex-col ui:gap-4 ui:p-5" className="ui:xl:sticky ui:xl:top-20">
+          <Select
+            id="cur-department"
+            label="Department"
+            value={selectedDepartment}
+            onChange={(e) => setSelectedDepartment(e.target.value)}
+            hint={`${departments.length} unique departments found`}
           >
-            <option value="">Select a Subject</option>
-            {filteredSubjects.map((subject) => (
-                <option key={subject.id} value={subject.name}>
-                  {subject.name}
-                </option>
-              ))}
-          </select>
-        )}
-
-        {selectedSubject && (
-          <select
-            onChange={(e) => handleTopicSelect(e.target.value)}
-            value={selectedTopic?.name ?? ""}
-          >
-            <option value="">Select a Topic</option>
-            {topics.map((lesson) => (
-              <option key={lesson.id} value={lesson.name}>
-                {lesson.name}
+            <option value="">Select a Department</option>
+            {departments.map((dept) => (
+              <option key={dept.id} value={dept.name}>
+                {dept.name}
               </option>
             ))}
-          </select>
-        )}
+          </Select>
 
-        {selectedTopic && (
-          <div className="lesson-buttons">
-            {selectedTopic.lessonPlanUrl && (
-              <button onClick={() => handleContentDisplay(selectedTopic.lessonPlanUrl)}>
-                Lesson Plan
-              </button>
-            )}
-            {selectedTopic.lessonPpt && (
-              <button onClick={() => handleContentDisplay(selectedTopic.lessonPpt)}>
-                Lesson PPT
-              </button>
-            )}
-            {selectedTopic.videoUrl && (
-              <button onClick={() => handleContentDisplay(selectedTopic.videoUrl)}>
-                Tutorial Video
-              </button>
-            )}
-          </div>
-        )}
-      </aside>
+          {selectedDepartment && (
+            <Select
+              id="cur-subject"
+              label="Subject"
+              value={selectedSubject}
+              onChange={(e) => setSelectedSubject(e.target.value)}
+            >
+              <option value="">Select a Subject</option>
+              {filteredSubjects.map((subject) => (
+                  <option key={subject.id} value={subject.name}>
+                    {subject.name}
+                  </option>
+                ))}
+            </Select>
+          )}
 
-      <main className="content1">
-        <div className="lesson-content1">
-          {selectedTopic ? (
-            <>
-              <h3 className="lesson-title">{selectedTopic.name}</h3>
+          {selectedSubject && (
+            <Select
+              id="cur-topic"
+              label="Topic"
+              onChange={(e) => handleTopicSelect(e.target.value)}
+              value={selectedTopic?.name ?? ""}
+            >
+              <option value="">Select a Topic</option>
+              {topics.map((lesson) => (
+                <option key={lesson.id} value={lesson.name}>
+                  {lesson.name}
+                </option>
+              ))}
+            </Select>
+          )}
 
-              {/* DEV: PPT/DOC fallback message */}
-              {IS_DEV && rawUrl && /\.(ppt|pptx|doc|docx)$/i.test(rawUrl) && (
-                <div className="dev-fallback">
-                  <b>Preview unavailable in development.</b> Online viewers can’t access localhost.
-                  <div style={{ marginTop: 8 }}>
-                    <a href={rawUrl} target="_blank" rel="noreferrer">Open original file</a> &nbsp;|&nbsp;
-                    <a href={rawUrl} download>Download</a>
-                  </div>
-                </div>
-              )}
-
-              {/* Viewer wrapper fills remaining height */}
-              <div className="viewer-wrapper">
-                {/* DEV: native PDF */}
-                {IS_DEV && isPdfNative && rawUrl.toLowerCase().endsWith(".pdf") ? (
-                  <object key={rawUrl} data={rawUrl} type="application/pdf" className="viewer-frame">
-                    <p>
-                      PDF preview not supported by this browser.{" "}
-                      <a href={rawUrl} target="_blank" rel="noreferrer">Open PDF</a>
-                    </p>
-                  </object>
-                ) : viewerUrl ? (
-                  <>
-                    <iframe
-                      key={viewerUrl}
-                      src={viewerUrl}
-                      title="Lesson Content"
-                      className="viewer-frame"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                    <div className="viewer-footer">
-                      <a href={rawUrl} target="_blank" rel="noreferrer">Open original file</a>
-                    </div>
-                  </>
-                ) : (
-                  <div className="empty-space1"><p>Select content to view</p></div>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="empty-space1">
-              <p>Select a lesson to view content</p>
+          {selectedTopic && (
+            <div className="ui:border-t ui:border-line ui:pt-4">
+              <div className="ui:mb-2 ui:text-[12px] ui:font-semibold ui:uppercase ui:tracking-[0.04em] ui:text-muted">Materials</div>
+              <LessonMaterials topic={selectedTopic} activeUrl={rawUrl} toAbsolute={toAbsolute} onOpen={handleContentDisplay} />
             </div>
           )}
-        </div>
-      </main>
+        </Panel>
+
+        <Panel title={selectedTopic ? selectedTopic.name : "Lesson content"}>
+          <LessonViewer
+            topic={selectedTopic}
+            isDev={IS_DEV}
+            rawUrl={rawUrl}
+            viewerUrl={viewerUrl}
+            isPdfNative={isPdfNative}
+            devNote="Online viewers can’t access localhost."
+            pdfFallbackText="PDF preview not supported by this browser."
+            showOpenLink
+          />
+        </Panel>
+      </div>
     </div>
   );
 };

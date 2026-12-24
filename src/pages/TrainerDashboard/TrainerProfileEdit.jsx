@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { Form, Button, Alert, Spinner } from "react-bootstrap";
 import { fetchTrainerProfile, updateTrainerProfile, mediaUrl } from "../../api/trainerAPIservice";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "../../utils/css/sidebar.css";
+import ProfileForm, { ProfileLoading } from "../../components/profile/ProfileForm";
 
 const TrainerProfileEdit = ({ username, dashboardData, onCancel, onUpdate }) => {
   // Check authentication before loading
@@ -231,168 +231,30 @@ const TrainerProfileEdit = ({ username, dashboardData, onCancel, onUpdate }) => 
   };
 
   if (loading) {
-    return (
-      <div className="d-flex justify-content-center align-items-center" style={{ minHeight: "400px" }}>
-        <Spinner animation="border" role="status">
-          <span className="visually-hidden">Loading profile...</span>
-        </Spinner>
-      </div>
-    );
+    return <ProfileLoading />;
   }
 
   return (
-    <div className="container-fluid p-4">
-      <div className="card">
-        <div className="card-header bg-primary text-white d-flex align-items-center">
-          <i className="bi bi-person-circle me-2" style={{ fontSize: "1.5rem" }}></i>
-          <h4 className="mb-0">Edit Profile</h4>
-        </div>
-        <div className="card-body">
-          {error && (
-            <Alert variant="danger" dismissible onClose={() => setError("")}>
-              {typeof error === "string" ? error : error?.detail || error?.error || error?.message || "An error occurred"}
-            </Alert>
-          )}
-          {success && (
-            <Alert variant="success" dismissible onClose={() => setSuccess("")}>
-              {success}
-            </Alert>
-          )}
-          <Form onSubmit={handleSubmit}>
-            {/* Profile Picture */}
-            <div className="mb-4 text-center">
-              <div className="mb-3">
-                {previewImage ? (
-                  <div className="position-relative d-inline-block">
-                    <img
-                      src={previewImage}
-                      alt="Profile Preview"
-                      style={{
-                        width: "150px",
-                        height: "150px",
-                        borderRadius: "50%",
-                        objectFit: "cover",
-                        border: "3px solid #dee2e6",
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-danger position-absolute"
-                      style={{ top: "0", right: "0" }}
-                      onClick={handleRemoveImage}
-                    >
-                      <i className="bi bi-x"></i>
-                    </button>
-                  </div>
-                ) : (
-                  <div
-                    style={{
-                      width: "150px",
-                      height: "150px",
-                      borderRadius: "50%",
-                      backgroundColor: "#6366f1",
-                      color: "#fff",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: "3rem",
-                      fontWeight: "bold",
-                      margin: "0 auto",
-                    }}
-                  >
-                    {username ? username[0].toUpperCase() : "T"}
-                  </div>
-                )}
-              </div>
-              <div>
-                <Form.Label className="fw-bold">Profile Picture</Form.Label>
-                <Form.Control
-                  id="profile-picture-input"
-                  type="file"
-                  accept="image/jpeg,image/jpg,image/png,image/gif"
-                  onChange={handleFileChange}
-                  className="mb-2"
-                />
-                <small className="text-muted">Upload an image (JPG, PNG, GIF). Max size: 5MB</small>
-              </div>
-            </div>
-
-            {/* Name */}
-            <Form.Group className="mb-3">
-              <Form.Label>Name</Form.Label>
-              <Form.Control
-                type="text"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                placeholder="Enter your name"
-              />
-            </Form.Group>
-
-            {/* Department */}
-            <Form.Group className="mb-3">
-              <Form.Label>
-                Department <span className="text-danger">*</span>
-              </Form.Label>
-              <Form.Control
-                type="text"
-                name="department"
-                value={formData.department}
-                onChange={handleChange}
-                placeholder="Enter department"
-                required
-              />
-            </Form.Group>
-
-            {/* Designation */}
-            <Form.Group className="mb-3">
-              <Form.Label>
-                Designation <span className="text-danger">*</span>
-              </Form.Label>
-              <Form.Control
-                type="text"
-                name="designation"
-                value={formData.designation}
-                onChange={handleChange}
-                placeholder="Enter designation"
-                required
-              />
-            </Form.Group>
-
-            {/* Employee ID (read-only if exists) */}
-            {profile?.employee_id && (
-              <Form.Group className="mb-3">
-                <Form.Label>Employee ID</Form.Label>
-                <Form.Control
-                  type="text"
-                  value={profile.employee_id}
-                  disabled
-                  className="bg-light"
-                />
-                <Form.Text className="text-muted">Employee ID cannot be changed</Form.Text>
-              </Form.Group>
-            )}
-
-            {/* Action Buttons */}
-            <div className="d-flex justify-content-end mt-4">
-              <Button variant="secondary" onClick={onCancel} className="me-2">
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" disabled={saving}>
-                {saving ? (
-                  <>
-                    <Spinner animation="border" size="sm" className="me-2" />
-                    Saving...
-                  </>
-                ) : (
-                  "Save Changes"
-                )}
-              </Button>
-            </div>
-          </Form>
-        </div>
-      </div>
-    </div>
+    <ProfileForm
+      error={error ? (typeof error === "string" ? error : error?.detail || error?.error || error?.message || "An error occurred") : ""}
+      success={success}
+      onDismissError={() => setError("")}
+      onDismissSuccess={() => setSuccess("")}
+      onSubmit={handleSubmit}
+      previewImage={previewImage}
+      previewAlt="Profile Preview"
+      initial={username ? username[0].toUpperCase() : "T"}
+      showRemove
+      onRemoveImage={handleRemoveImage}
+      fileInputId="profile-picture-input"
+      accept="image/jpeg,image/jpg,image/png,image/gif"
+      onFileChange={handleFileChange}
+      values={formData}
+      onChange={handleChange}
+      employeeId={profile?.employee_id}
+      onCancel={onCancel}
+      saving={saving}
+    />
   );
 };
 

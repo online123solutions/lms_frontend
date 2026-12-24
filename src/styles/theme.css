@@ -1,0 +1,286 @@
+/* =====================================================================
+   LMS design system
+   - Tokens are CSS variables on :root, swapped by [data-theme="dark"].
+   - Tailwind v4 utilities are prefixed "ui:" (no collision with Bootstrap
+     or legacy class names) and marked important so they win over the
+     legacy unlayered CSS.
+   - Bootstrap 5.3 is themed from the same tokens; <html data-bs-theme>
+     follows the app theme so Bootstrap components switch with it.
+   ===================================================================== */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(ui);
+@import "tailwindcss/utilities.css" layer(utilities) important;
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---------- Inter (self-hosted, variable) ---------- */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ---------- tokens ---------- */
+:root {
+  color-scheme: light;
+  --app-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --app-bg: #F8FAFC;
+  --app-sidebar: #FFFFFF;
+  --app-rail: #232846;
+  --app-rail-line: rgba(255,255,255,0.08);
+  --app-surface: #FFFFFF;
+  --app-subtle: #F1F5F9;
+  --app-hover: #F1F5F9;
+  --app-text: #0F172A;
+  --app-text-2: #64748B;
+  --app-border: #E2E8F0;
+  --app-border-strong: #CBD5E1;
+
+  /* steel.study logo blue: card and table headers */
+  --app-brand: #4371B8;
+  --app-brand-soft: #EBF1F9;
+  --app-brand-text: #2F5A99;
+  --app-on-brand: #FFFFFF;
+
+  --app-primary: #4F46E5;
+  --app-primary-hover: #4338CA;
+  --app-primary-soft: #EEF2FF;
+  --app-primary-text: #4338CA;
+  --app-on-primary: #FFFFFF;
+
+  --app-success: #16A34A;
+  --app-success-soft: #F0FDF4;
+  --app-success-text: #15803D;
+  --app-warning: #D97706;
+  --app-warning-soft: #FFFBEB;
+  --app-warning-text: #B45309;
+  --app-danger: #DC2626;
+  --app-danger-soft: #FEF2F2;
+  --app-danger-text: #B91C1C;
+
+  --app-shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
+  --app-shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.04);
+  --app-shadow-lg: 0 16px 40px -8px rgb(15 23 42 / 0.18), 0 4px 10px -4px rgb(15 23 42 / 0.08);
+  --app-overlay: rgb(15 23 42 / 0.45);
+
+  --app-radius-sm: 6px;
+  --app-radius: 8px;
+  --app-radius-lg: 12px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --app-bg: #0B1220;
+  --app-sidebar: #111827;
+  --app-rail: #0D1224;
+  --app-rail-line: rgba(255,255,255,0.07);
+  --app-surface: #172033;
+  --app-subtle: #1D2840;
+  --app-hover: #1F2B45;
+  --app-text: #F8FAFC;
+  --app-text-2: #94A3B8;
+  --app-border: #263449;
+  --app-border-strong: #334563;
+
+  --app-brand: #3A65A8;
+  --app-brand-soft: rgb(67 113 184 / 0.16);
+  --app-brand-text: #9DBBE6;
+  --app-on-brand: #FFFFFF;
+
+  --app-primary: #818CF8;
+  --app-primary-hover: #A5B4FC;
+  --app-primary-soft: rgb(129 140 248 / 0.14);
+  --app-primary-text: #A5B4FC;
+  --app-on-primary: #0B1220;
+
+  --app-success: #22C55E;
+  --app-success-soft: rgb(34 197 94 / 0.12);
+  --app-success-text: #4ADE80;
+  --app-warning: #F59E0B;
+  --app-warning-soft: rgb(245 158 11 / 0.12);
+  --app-warning-text: #FBBF24;
+  --app-danger: #EF4444;
+  --app-danger-soft: rgb(239 68 68 / 0.12);
+  --app-danger-text: #F87171;
+
+  --app-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --app-shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.4);
+  --app-shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  --app-overlay: rgb(2 6 23 / 0.65);
+}
+
+@theme inline {
+  --color-canvas: var(--app-bg);
+  --color-sidebar: var(--app-sidebar);
+  --color-rail: var(--app-rail);
+  --color-rail-line: var(--app-rail-line);
+  --color-surface: var(--app-surface);
+  --color-subtle: var(--app-subtle);
+  --color-hover: var(--app-hover);
+  --color-fg: var(--app-text);
+  --color-muted: var(--app-text-2);
+  --color-line: var(--app-border);
+  --color-line-strong: var(--app-border-strong);
+  --color-brand: var(--app-brand);
+  --color-brand-soft: var(--app-brand-soft);
+  --color-brand-text: var(--app-brand-text);
+  --color-on-brand: var(--app-on-brand);
+  --color-primary: var(--app-primary);
+  --color-primary-hover: var(--app-primary-hover);
+  --color-primary-soft: var(--app-primary-soft);
+  --color-primary-text: var(--app-primary-text);
+  --color-on-primary: var(--app-on-primary);
+  --color-success: var(--app-success);
+  --color-success-soft: var(--app-success-soft);
+  --color-success-text: var(--app-success-text);
+  --color-warning: var(--app-warning);
+  --color-warning-soft: var(--app-warning-soft);
+  --color-warning-text: var(--app-warning-text);
+  --color-danger: var(--app-danger);
+  --color-danger-soft: var(--app-danger-soft);
+  --color-danger-text: var(--app-danger-text);
+  --color-overlay: var(--app-overlay);
+
+  --font-sans: var(--app-font);
+  --shadow-card: var(--app-shadow-sm);
+  --shadow-pop: var(--app-shadow-md);
+  --shadow-modal: var(--app-shadow-lg);
+  --radius-control: var(--app-radius);
+  --radius-panel: var(--app-radius-lg);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* ---------- global foundation (whole app) ---------- */
+html, body {
+  background-color: var(--app-bg);
+  color: var(--app-text);
+}
+body {
+  font-family: var(--app-font);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: color-mix(in srgb, var(--app-primary) 28%, transparent); }
+:focus-visible { outline: 2px solid var(--app-primary); outline-offset: 2px; }
+html.theme-switching, html.theme-switching * { transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease !important; }
+
+/* Scoped reset for redesigned markup only (legacy pages are untouched). */
+.ui-scope {
+  font-family: var(--app-font);
+  color: var(--app-text);
+  line-height: 1.5;
+  font-size: 14px;
+}
+.ui-scope :where(h1, h2, h3, h4, h5, h6, p, span, a:not(.btn, .dropdown-item), li, ul, ol, dl, dt, dd, figure, button:not(.btn, .dropdown-item, .btn-close), b, strong, label) {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+.ui-scope :where(b, strong) { font-weight: 600; }
+.ui-scope :where(ul, ol) { padding: 0; list-style: none; }
+.ui-scope :where(a) { text-decoration: none; }
+.ui-scope :where(button:not(.btn, .dropdown-item, .btn-close)) {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.ui-scope :where(input) { font: inherit; color: inherit; }
+.ui-scope :where(svg.lucide) { flex-shrink: 0; }
+.ui-num { font-variant-numeric: tabular-nums; }
+
+/* Not-yet-redesigned modules: light tokens + legacy text colour, framed as a
+   light sheet when the app is in dark mode. */
+.legacy-island { color: var(--app-text); }
+[data-theme="dark"] .legacy-island {
+  background: var(--app-bg);
+  border-radius: var(--app-radius-lg);
+  padding: 16px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+
+/* Themed scrollbars */
+.ui-scroll { scrollbar-width: thin; scrollbar-color: var(--app-border-strong) transparent; }
+.ui-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.ui-scroll::-webkit-scrollbar-thumb { background: var(--app-border-strong); border: 3px solid transparent; background-clip: padding-box; border-radius: 10px; }
+
+/* Shared motion */
+@keyframes ui-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes ui-fade { from { opacity: 0; } }
+@keyframes ui-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.ui-pop { animation: ui-pop 160ms var(--ease-out-quart, ease-out) both; transform-origin: top right; }
+.ui-fade { animation: ui-fade 160ms ease-out both; }
+.ui-skeleton {
+  background: linear-gradient(90deg, var(--app-subtle) 25%, var(--app-hover) 50%, var(--app-subtle) 75%);
+  background-size: 200% 100%;
+  animation: ui-shimmer 1.4s linear infinite;
+  border-radius: var(--app-radius-sm);
+}
+.ui-progress-fill { transform-origin: left center; animation: ui-grow 700ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+@keyframes ui-grow { from { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-pop, .ui-fade, .ui-progress-fill { animation: none; }
+  .ui-skeleton { animation: none; }
+}
+
+/* ---- Page-level guards against legacy global CSS ----------------------
+   Legacy stylesheets (TDContent.css, profilecard.css, ...) set html/body
+   overflow and background inside media queries, and which one wins used to
+   depend on bundle order. The page scroll and background are owned here.
+   The body lock used by the mobile drawer is an inline style, so it is left alone. */
+:root:root,
+:root:root body:not([style*="overflow"]) {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+:root:root,
+:root:root body,
+:root:root #root {
+  background: var(--app-bg) !important;
+}
+/* profilecard.css caps every canvas height on short screens; not on redesigned screens. */
+.ui-scope canvas {
+  max-height: none !important;
+}
+
+/* Scrollable, but without a visible scrollbar (activity cards show 3 rows). */
+.ui-no-scrollbar { scrollbar-width: none; }
+.ui-no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* profilecard.css sets `* { box-sizing: inherit }`, so Bootstrap modals inherited
+   content-box from <html> and full-width fields overflowed the dialog.
+   Modals are built for border-box. */
+.modal { box-sizing: border-box; }
+
+/* Quiz start countdown: each number settles in. */
+@keyframes ui-count { from { opacity: 0; transform: scale(1.35); } }
+.ui-count { animation: ui-count 600ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+@media (prefers-reduced-motion: reduce) { .ui-count { animation: none; } }
+
+/* Keep browser autofill on token colours instead of Chrome's pale blue. */
+.ui-scope input:-webkit-autofill,
+.ui-scope input:-webkit-autofill:hover,
+.ui-scope input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--app-surface) inset;
+  -webkit-text-fill-color: var(--app-fg);
+  caret-color: var(--app-fg);
+  transition: background-color 9999s ease-out 0s;
+}

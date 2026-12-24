@@ -1,22 +1,33 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faBook,
-  faVideo,
-  faLaptopCode,
-  faQuestionCircle,
-  faQuestion,
-  faFilePdf,
-} from "@fortawesome/free-solid-svg-icons";
+  ArrowLeft, BookOpen, PlayCircle, FileText, CircleHelp, CheckCircle2, Check, ChevronLeft, ChevronRight, FileWarning,
+} from "lucide-react";
 import { curriculum1, markLessonCompleted } from "./api/apiservice";
 import * as traineeService from "./api/traineeAPIservice";
 import * as employeeService from "./api/employeeAPIservice";
 import "./utils/css/learn.css";
-import Loader from "./UIcomponents/dashboard/loader";
+import { Panel, Button as UiButton, ProgressBar, EmptyState, Skeleton, InlineError } from "./components/ui";
+import { ThemeMenu } from "./components/layout/AppShell";
+import { useTheme } from "./theme/theme";
 import DocumentViewer from "./hint";
 import Popup from "./popup";
-import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
+
+const TABS = [
+  { label: "Content", icon: BookOpen, value: "content" },
+  { label: "Video", icon: PlayCircle, value: "video" },
+  // { label: "Simulator", value: "simulator" },
+  { label: "PDFs", icon: FileText, value: "pdfs" },
+  { label: "Quiz", icon: CircleHelp, value: "quiz" },
+  // { label: "Hint", value: "hint" },
+];
+
+/* Step styles keyed by getCircleColor(): green = completed, orange = current, white = other. */
+const STEP_STYLES = {
+  green: "ui:bg-success ui:text-white ui:border-transparent",
+  orange: "ui:bg-primary ui:text-on-primary ui:border-transparent ui:ring-[3px] ui:ring-primary/25",
+  white: "ui:bg-surface ui:text-fg ui:border-line-strong ui:hover:border-primary",
+};
 
 const isSharePoint = (url) => /sharepoint\.com\/|1drv\.ms\//i.test(url) || /my\.sharepoint\.com/i.test(url);
 
@@ -62,6 +73,7 @@ const Learning = () => {
 
   const { subjectSlug } = useParams();
   const navigate = useNavigate();
+  const [themePref, resolvedTheme, setThemePref] = useTheme();
 
   const getRoleBasedClient = () => {
     const role = localStorage.getItem("role") || "";
@@ -319,126 +331,159 @@ const Learning = () => {
     }
   };
 
+  const activeTab = TABS.find((t) => t.value === selectedButton);
+  const pdfs = sectionData?.lesson_pdfs_urls || [];
+
+  const notAvailable = (text) => (
+    <div className="ui:grid ui:min-h-[420px] ui:place-items-center">
+      <EmptyState icon={FileWarning} title={text} />
+    </div>
+  );
+
   return (
-    <div className="learning-container" key={currentCircle}> 
-      <nav className="navbar1">
-        <div className="left-block">
-          <button className="back-button" onClick={handleBack}>
-            <FontAwesomeIcon icon={faArrowLeft} />
-            <span className="back-text">Back</span>
-          </button>
-          <div className="lesson-title">{lessonName || "Lesson"}</div>
-        </div>
-
-        <div className="center-block">
-          <div className="circle-container">
-            {Array.from({ length: totalCircles }).map((_, index) => (
-              <div
-                key={index}
-                className="circle"
-                style={{ backgroundColor: getCircleColor(index) }}
-                onClick={() => handleCircleClick(index)}
-              >
-                {index + 1}
-              </div>
-            ))}
+    <div className="ui-scope ui:flex ui:min-h-dvh ui:flex-col ui:bg-canvas" key={currentCircle}>
+      <header className="ui:sticky ui:top-0 ui:z-30 ui:border-b ui:border-line ui:bg-surface">
+        <div className="ui:flex ui:h-14 ui:items-center ui:gap-3 ui:px-3 ui:md:px-6">
+          <UiButton variant="ghost" size="sm" onClick={handleBack} aria-label="Back">
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span className="ui:hidden ui:sm:inline">Back</span>
+          </UiButton>
+          <span className="ui:h-6 ui:w-px ui:bg-line" aria-hidden="true" />
+          <div className="ui:min-w-0 ui:flex-1">
+            <h1 className="ui:truncate ui:text-[15px] ui:font-semibold ui:leading-tight ui:text-fg">{lessonName || "Lesson"}</h1>
+            {totalCircles > 0 && (
+              <p className="ui:text-[12px] ui:text-muted">
+                Lesson {currentCircle + 1} of {totalCircles}
+              </p>
+            )}
           </div>
+          <ThemeMenu preference={themePref} resolved={resolvedTheme} onChange={setThemePref} />
+          <UiButton variant="primary" onClick={handleMarkAsCompleted} aria-label="Mark as Completed">
+            <CheckCircle2 size={16} aria-hidden="true" />
+            <span className="ui:hidden ui:sm:inline">Mark as Completed</span>
+          </UiButton>
         </div>
 
-        <button className="mark-completed-button" onClick={handleMarkAsCompleted}>
-          Mark as Completed
-        </button>
-      </nav>
+        {totalCircles > 0 && (
+          <div className="ui:flex ui:items-center ui:gap-4 ui:border-t ui:border-line ui:px-3 ui:py-2.5 ui:md:px-6">
+            <div className="ui:hidden ui:w-44 ui:shrink-0 ui:md:block">
+              <div className="ui:flex ui:items-baseline ui:justify-between ui:text-[12px]">
+                <span className="ui:font-medium ui:text-muted">Progress</span>
+                <span className="ui-num ui:font-semibold ui:text-fg">{completedCircles.length}/{totalCircles}</span>
+              </div>
+              <ProgressBar value={(completedCircles.length / totalCircles) * 100} label="Course progress" className="ui:mt-1.5" />
+            </div>
+            <ol className="ui-no-scrollbar ui:flex ui:min-w-0 ui:flex-1 ui:items-center ui:gap-1.5 ui:overflow-x-auto ui:py-1" aria-label="Lessons">
+              {Array.from({ length: totalCircles }).map((_, index) => {
+                const color = getCircleColor(index);
+                const locked = index > currentCircle;
+                return (
+                  <li key={index} className="ui:flex ui:items-center ui:gap-1.5">
+                    {index > 0 && <span className={`ui:h-px ui:w-3 ui:shrink-0 ${completedCircles.includes(index - 1) ? "ui:bg-success" : "ui:bg-line-strong"}`} aria-hidden="true" />}
+                    <button
+                      type="button"
+                      onClick={() => handleCircleClick(index)}
+                      aria-current={index === currentCircle ? "step" : undefined}
+                      aria-disabled={locked || undefined}
+                      aria-label={`Lesson ${index + 1}${color === "green" ? ", completed" : ""}${locked ? ", locked" : ""}`}
+                      title={`Lesson ${index + 1}`}
+                      className={`ui-num ui:grid ui:size-7 ui:shrink-0 ui:place-items-center ui:rounded-full ui:border ui:text-[12px] ui:font-semibold ui:transition-colors ${STEP_STYLES[color]} ${locked ? "ui:cursor-not-allowed ui:opacity-55 ui:hover:border-line-strong" : ""}`}
+                    >
+                      {color === "green" && index !== currentCircle ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : index + 1}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
+      </header>
 
-      <div className="content-layout">
-        <div className="left-menu">
-          {[
-            { label: "Content", icon: faBook, value: "content" },
-            { label: "Video", icon: faVideo, value: "video" },
-            // { label: "Simulator", icon: faLaptopCode, value: "simulator" },
-            { label: "PDFs", icon: faFilePdf, value: "pdfs" },
-            { label: "Quiz", icon: faQuestionCircle, value: "quiz" },
-            // { label: "Hint", icon: faQuestion, value: "hint" },
-          ].map(({ label, icon, value }) => (
-            <button
-              key={value}
-              className={`menu-button ${selectedButton === value ? "active" : ""}`}
-              onClick={() => handleButtonClick(value)}
-              aria-label={`Navigate to ${label}`}
-            >
-              <FontAwesomeIcon icon={icon} className="menu-icon" />
-              <span className="menu-text">{label}</span>
-            </button>
-          ))}
-        </div>
+      <div className="ui:mx-auto ui:grid ui:w-full ui:max-w-[1600px] ui:flex-1 ui:grid-cols-1 ui:items-start ui:gap-4 ui:p-3 ui:md:grid-cols-[200px_minmax(0,1fr)] ui:md:gap-5 ui:md:p-6">
+        <nav aria-label="Lesson sections" className="ui-no-scrollbar ui:flex ui:gap-1 ui:overflow-x-auto ui:rounded-panel ui:border ui:border-line ui:bg-surface ui:p-1.5 ui:md:sticky ui:md:top-[140px] ui:md:flex-col">
+          {TABS.map(({ label, icon: Icon, value }) => {
+            const active = selectedButton === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => handleButtonClick(value)}
+                aria-label={`Navigate to ${label}`}
+                aria-current={active ? "page" : undefined}
+                className={`ui:flex ui:flex-1 ui:items-center ui:justify-center ui:gap-1.5 ui:rounded-control ui:px-2 ui:py-2 ui:md:flex-none ui:md:justify-start ui:md:gap-2.5 ui:md:px-3 ui:text-[13.5px] ui:font-medium ui:transition-colors ${
+                  active ? "ui:bg-primary-soft ui:text-primary-text" : "ui:text-muted ui:hover:bg-hover ui:hover:text-fg"
+                }`}
+              >
+                <Icon size={17} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-        <div className="content-display">
+        <Panel
+          title={activeTab ? activeTab.label : "Lesson"}
+          description={lessonName || undefined}
+          actions={
+            selectedButton === "pdfs" && pdfs.length > 1 && !loading && !dashboardLoading && !error ? (
+              <div className="ui:flex ui:items-center ui:gap-1">
+                <UiButton size="sm" variant="ghost" onClick={handlePrevPdf} disabled={currentPdfIndex === 0}>
+                  <ChevronLeft size={15} aria-hidden="true" /> Previous
+                </UiButton>
+                <span className="ui-num ui:px-1 ui:text-[12.5px] ui:text-on-brand/85">
+                  PDF {currentPdfIndex + 1} of {pdfs.length}
+                </span>
+                <UiButton size="sm" variant="ghost" onClick={handleNextPdf} disabled={currentPdfIndex === pdfs.length - 1}>
+                  Next <ChevronRight size={15} aria-hidden="true" />
+                </UiButton>
+              </div>
+            ) : null
+          }
+        >
           {loading || dashboardLoading ? (
-            <Loader />
+            <div className="ui:flex ui:flex-col ui:gap-3 ui:p-5" aria-label="Loading">
+              <Skeleton className="ui:h-4 ui:w-1/3" />
+              <Skeleton className="ui:h-[420px] ui:w-full" />
+            </div>
           ) : error ? (
-            <p className="error-message">{error}</p>
+            <InlineError>{error}</InlineError>
           ) : !sectionData ? (
-            <p>Content not available</p>
+            notAvailable("Content not available")
           ) : (
-            <div className="section-content">
+            <div className="ui:overflow-hidden ui:rounded-b-panel">
               {selectedButton === "content" && sectionData.content ? (
                 <iframe
                   src={getEmbedUrl(sectionData.content)}
                   title="Content Frame"
-                  width="100%"
-                  height="570px"
+                  className="ui:block ui:h-[calc(100dvh-260px)] ui:min-h-[480px] ui:w-full ui:border-0 ui:bg-white"
                   onError={() => setError("Embed failed—check file permissions or try downloading.")}
                 />
               ) : selectedButton === "video" && sectionData.tutorial_video ? (
                 <iframe
                   src={getEmbedUrl(sectionData.tutorial_video)}
                   title="Video Frame"
-                  width="100%"
-                  height="570px"
+                  className="ui:block ui:h-[calc(100dvh-260px)] ui:min-h-[480px] ui:w-full ui:border-0 ui:bg-black"
                   allowFullScreen
                 />
               ) : selectedButton === "simulator" && sectionData.editor ? (
                 <iframe
                   src={getEmbedUrl(sectionData.editor)}
                   title="Simulator Frame"
-                  width="100%"
-                  height="570px"
+                  className="ui:block ui:h-[calc(100dvh-260px)] ui:min-h-[480px] ui:w-full ui:border-0 ui:bg-white"
                 />
               ) : selectedButton === "quiz" && sectionData.quiz ? (
                 <iframe
                   src={getEmbedUrl(sectionData.quiz)}
                   title="Quiz Frame"
-                  width="100%"
-                  height="570px"
+                  className="ui:block ui:h-[calc(100dvh-260px)] ui:min-h-[480px] ui:w-full ui:border-0 ui:bg-white"
                 />
               ) : selectedButton === "pdfs" && sectionData.lesson_pdfs_urls && sectionData.lesson_pdfs_urls.length > 0 ? (
-                <div className="pdf-container">
-                  {sectionData.lesson_pdfs_urls.length > 1 && (
-                    <div className="pdf-nav-bar">
-                      <button
-                        className="pdf-nav-btn"
-                        onClick={handlePrevPdf}
-                        disabled={currentPdfIndex === 0}
-                      >
-                        ← Previous
-                      </button>
-                      <span className="pdf-counter">
-                        PDF {currentPdfIndex + 1} of {sectionData.lesson_pdfs_urls.length}
-                      </span>
-                      <button
-                        className="pdf-nav-btn"
-                        onClick={handleNextPdf}
-                        disabled={currentPdfIndex === sectionData.lesson_pdfs_urls.length - 1}
-                      >
-                        Next →
-                      </button>
-                    </div>
-                  )}
-                  <div className="pdf-viewer-wrapper">
+                <div className="ui:flex ui:flex-col">
+                  <div className="ui:relative">
                     <iframe
                       src={getPdfEmbedUrl(sectionData.lesson_pdfs_urls[currentPdfIndex])}
                       title={`PDF ${currentPdfIndex + 1}`}
-                      className="pdf-iframe"
+                      className="ui:block ui:h-[calc(100dvh-260px)] ui:min-h-[480px] ui:w-full ui:border-0 ui:bg-white"
                       onError={(e) => {
                         e.target.style.display = 'none';
                         document.getElementById('pdf-fallback').style.display = 'flex';
@@ -455,25 +500,29 @@ const Learning = () => {
                         }
                       }}
                     />
-                    <div className="pdf-icon-blocker" />
+                    {/* Blocks Google Drive's built-in open-in-new-tab icon */}
+                    <div className="ui:absolute ui:right-0 ui:top-0 ui:z-10 ui:h-[50px] ui:w-[60px] ui:bg-black" style={{ pointerEvents: "all" }} />
                   </div>
-                  <div id="pdf-fallback" className="pdf-fallback">
+                  {/* Shown by the handlers above (display: flex) when the PDF cannot load. */}
+                  <div
+                    id="pdf-fallback"
+                    style={{ display: "none" }}
+                    className="ui:min-h-[420px] ui:flex-col ui:items-center ui:justify-center ui:gap-2 ui:p-6 ui:text-center ui:text-[14px] ui:text-muted"
+                  >
+                    <FileWarning size={22} aria-hidden="true" />
                     <p>This PDF cannot be displayed at the moment. Please contact your trainer.</p>
                   </div>
                 </div>
               ) : selectedButton === "pdfs" && (!sectionData.lesson_pdfs_urls || sectionData.lesson_pdfs_urls.length === 0) ? (
-                <p>No PDFs available for this lesson.</p>
+                notAvailable("No PDFs available for this lesson.")
               ) : selectedButton === "hint" && sectionData.hint ? (
                 <DocumentViewer url={sectionData.hint} />
               ) : (
-                <p>
-                  {selectedButton.charAt(0).toUpperCase() + selectedButton.slice(1)} not
-                  available
-                </p>
+                notAvailable(`${selectedButton.charAt(0).toUpperCase() + selectedButton.slice(1)} not available`)
               )}
             </div>
           )}
-        </div>
+        </Panel>
       </div>
 
       {showPopup && (

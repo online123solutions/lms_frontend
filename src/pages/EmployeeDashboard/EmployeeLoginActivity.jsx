@@ -10,6 +10,10 @@ import {
   Tooltip,
   Legend,
 } from "chart.js";
+import { LogIn, CalendarCheck } from "lucide-react";
+import { PageHeader, Panel, Skeleton, InlineError, KpiStrip, KpiCell } from "../../components/ui";
+import { FilterSelect } from "../../components/ui/DataTable";
+import { useChartColors, baseChartOptions } from "../../theme/chartColors";
 import "../../utils/css/Trainee CSS/TraineeNotification.css"; // For login-activity styles
 
 // Register Chart.js components
@@ -24,6 +28,7 @@ const EmployeeLoginActivity = ({ setActiveContent }) => {
   const [selectedMonth, setSelectedMonth] = useState("");
   const [availableYears, setAvailableYears] = useState([]);
   const [availableMonths, setAvailableMonths] = useState([]);
+  const c = useChartColors();
 
   useEffect(() => {
     const loadData = async () => {
@@ -122,22 +127,25 @@ const EmployeeLoginActivity = ({ setActiveContent }) => {
         {
           label: "Login Count",
           data,
-          backgroundColor: "#b497d6",
-          borderColor: "#b497d6",
-          borderWidth: 1,
+          backgroundColor: c.primary,
+          hoverBackgroundColor: c.primaryHover,
+          borderRadius: 4,
+          maxBarThickness: 18,
         },
       ],
     };
   };
 
+  const base = baseChartOptions(c);
   const barChartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
+    ...base,
     plugins: {
+      ...base.plugins,
       legend: {
         display: false,
       },
       tooltip: {
+        ...base.plugins.tooltip,
         callbacks: {
           label: function (context) {
             return `${context.raw} logins`;
@@ -146,77 +154,72 @@ const EmployeeLoginActivity = ({ setActiveContent }) => {
       },
     },
     scales: {
-      x: {
-        ticks: {
-          font: {
-            size: 14,
-          },
-          color: "#333",
-        },
-      },
-      y: {
-        beginAtZero: true,
-        ticks: {
-          font: {
-            size: 14,
-          },
-          color: "#333",
-        },
-      },
+      x: { ...base.scales.x, ticks: { ...base.scales.x.ticks, autoSkip: true, maxRotation: 0 } },
+      y: { ...base.scales.y, beginAtZero: true, ticks: { ...base.scales.y.ticks, precision: 0 } },
     },
   };
 
-  if (loading) return <div className="text-center">Loading...</div>;
-  if (error) return <div className="text-red-500">{error}</div>;
+  if (loading) {
+    return (
+      <div className="ui-scope">
+        <PageHeader title="Login Activity" />
+        <Skeleton className="ui:h-[380px]" />
+      </div>
+    );
+  }
+  if (error) return <div className="ui-scope"><PageHeader title="Login Activity" /><InlineError>{error}</InlineError></div>;
+
+  const chart = getBarChartData();
+  const monthTotal = (chart.datasets[0]?.data || []).reduce((a, n) => a + (Number(n) || 0), 0);
+  const activeDays = (chart.datasets[0]?.data || []).filter((n) => Number(n) > 0).length;
+  const monthName = selectedMonth === "" || selectedMonth === undefined || selectedMonth === null ? "" : new Date(0, selectedMonth).toLocaleString("default", { month: "long" });
 
   return (
-    <div className="login-activity">
-      {/* Employee Profile Display */}
-      {employeeProfile && (
-        <div className="bg-white shadow-md rounded-lg p-6 mb-6">
-          <h2 className="text-xl font-semibold mb-2">Employee Profile</h2>
-          <p>
-            <strong>Name:</strong> {employeeProfile.name}
-          </p>
-          <p>
-            <strong>Department:</strong> {employeeProfile.department}
-          </p>
-        </div>
-      )}
+    <div className="ui-scope">
+      <PageHeader
+        title="Login Activity"
+        description="How often you signed in, day by day."
+        actions={
+          <>
+            <FilterSelect id="login-year" label="Year" className="ui:sm:w-32" value={selectedYear} onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}>
+              {availableYears.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect id="login-month" label="Month" className="ui:sm:w-40" value={selectedMonth} onChange={(e) => setSelectedMonth(parseInt(e.target.value, 10))} disabled={!selectedYear}>
+              {availableMonths.map((month) => (
+                <option key={month} value={month}>
+                  {new Date(0, month).toLocaleString("default", { month: "long" })}
+                </option>
+              ))}
+            </FilterSelect>
+          </>
+        }
+      />
 
-      {/* Dropdowns for Year and Month */}
-      <div className="mt-2" style={{ display: "flex", gap: "10px", marginBottom: "20px"}}>
-        <select
-          value={selectedYear}
-          onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}
-          className="form-select"
-        >
-          {availableYears.map((year) => (
-            <option key={year} value={year}>
-              {year}
-            </option>
-          ))}
-        </select>
-        <select
-          value={selectedMonth}
-          onChange={(e) => setSelectedMonth(parseInt(e.target.value, 10))}
-          className="form-select"
-          disabled={!selectedYear}
-        >
-          {availableMonths.map((month) => (
-            <option key={month} value={month}>
-              {new Date(0, month).toLocaleString("default", { month: "long" })}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Login Trends Bar Graph */}
-      <div className="bg-white shadow-md rounded-lg p-6 mt-6 chart-card">
-        <h2 className="text-xl font-semibold mb-4">Login Trends</h2>
-        <div className="chart-wrapper" style={{ height: "300px", width: "100%" }}>
-          <Bar data={getBarChartData()} options={barChartOptions} />
+      <div className="ui:grid ui:gap-4 ui:lg:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="ui:flex ui:flex-col ui:gap-4">
+          {employeeProfile && (
+            <Panel title="Employee Profile">
+              <dl className="ui:divide-y ui:divide-line ui:px-5 ui:text-[13.5px]">
+                <div className="ui:flex ui:justify-between ui:gap-3 ui:py-3"><dt className="ui:text-muted">Name:</dt><dd className="ui:font-medium ui:text-fg">{employeeProfile.name}</dd></div>
+                <div className="ui:flex ui:justify-between ui:gap-3 ui:py-3"><dt className="ui:text-muted">Department:</dt><dd className="ui:font-medium ui:text-fg">{employeeProfile.department}</dd></div>
+              </dl>
+            </Panel>
+          )}
+          <KpiStrip className="ui:grid-cols-2 ui:lg:grid-cols-1">
+            <KpiCell icon={LogIn} label={monthName ? `Logins in ${monthName}` : "Logins"} value={monthTotal} />
+            <KpiCell icon={CalendarCheck} label="Active days" value={activeDays} />
+          </KpiStrip>
         </div>
+
+        <Panel title="Login Trends" description={monthName && selectedYear ? `${monthName} ${selectedYear}` : undefined}>
+          <div className="ui:h-[300px] ui:p-4">
+            <Bar data={chart} options={barChartOptions} role="img" aria-label="Logins per day" />
+          </div>
+        </Panel>
       </div>
     </div>
   );

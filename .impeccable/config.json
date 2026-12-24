@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-18T07:29:12.569Z",
+        "reason": "Pinned by the user's pasted redesign brief (Typography: Inter); brief rule says honor pinned fonts"
+      }
+    ]
+  }
+}

@@ -10,6 +10,7 @@ import {
 import { useState, useEffect } from "react";
 import { fetchTraineeDashboard } from "../../api/traineeAPIservice";
 import { Dropdown } from "react-bootstrap";
+import { useChartColors, baseChartOptions } from "../../theme/chartColors";
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 
@@ -17,22 +18,20 @@ const PerformanceChart = () => {
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [selectedReportType, setSelectedReportType] = useState("homework_reports");
+  const [selectedReportType, setSelectedReportType] = useState("daily_quiz_reports");
 
   const typeLabel = (type) => {
     switch (type) {
-      case "homework_reports": return "Homework";
-      case "pre_assessment_reports": return "Pre-Assessment";
-      case "post_assessment_reports": return "Post-Assessment";
       case "daily_quiz_reports": return "Daily-Quiz";
       case "weekly_quiz_reports": return "Weekly-Quiz";
       case "monthly_quiz_reports": return "Monthly-Quiz";
-      case "annual_reports": return "Annual";
+      case "final_exam_reports": return "Final Quiz";
       default: return "";
     }
   };
 
   const handleReportTypeChange = (type) => setSelectedReportType(type);
+  const colors = useChartColors();
 
   useEffect(() => {
     const loadDashboardData = async () => {
@@ -52,10 +51,10 @@ const PerformanceChart = () => {
     loadDashboardData();
   }, []);
 
-  if (loading) return <p>Loading...</p>;
-  if (error) return <div>{error}</div>;
+  if (loading) return <p className="ui:px-5 ui:py-8 ui:text-[13px] ui:text-muted">Loading...</p>;
+  if (error) return <div role="alert" className="ui:px-5 ui:py-8 ui:text-[13px] ui:text-danger-text">{error}</div>;
   if (!dashboardData || Object.keys(dashboardData).length === 0) {
-    return <div>No data is available for the student.</div>;
+    return <div className="ui:px-5 ui:py-8 ui:text-center ui:text-[13px] ui:text-muted">No data is available for the student.</div>;
   }
 
   const filteredReports = dashboardData[selectedReportType] || [];
@@ -67,70 +66,38 @@ const PerformanceChart = () => {
   const chartData = {
     labels: chartLabels,
     datasets: [
-      { label: "Student Marks", data: studentMarks, backgroundColor: "#b497d6" },
+      { label: "Student Marks", data: studentMarks, backgroundColor: colors.primary, hoverBackgroundColor: colors.primaryHover || colors.primary, borderRadius: 6, maxBarThickness: 34 },
       // { label: "Average Marks", data: averageMarks, backgroundColor: "rgba(153, 102, 255, 0.8)" },
       // { label: "Highest Marks", data: highestMarks, backgroundColor: "rgba(255, 159, 64, 0.8)" },
     ],
   };
 
+  const base = baseChartOptions(colors);
   const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: { position: "top" },
-      tooltip: { mode: "index", intersect: false },
-    },
-    scales: {
-      x: { grid: { display: false } },
-      y: { beginAtZero: true, max: 100 },
-    },
+    ...base,
+    plugins: { ...base.plugins, tooltip: { ...base.plugins.tooltip, mode: "index", intersect: false } },
+    scales: { ...base.scales, y: { ...base.scales.y, beginAtZero: true, max: 100 } },
   };
 
   return (
-    <div
-      className="chart-section"
-      style={{
-        width: "100%",
-        maxWidth: "1000px",
-        margin: "0 auto",
-        position: "relative",
-        padding: "10px",
-        boxSizing: "border-box",
-      }}
-    >
+    <div className="ui:relative ui:p-5">
       {/* Chart Dropdown */}
-      <div style={{ position: "absolute", top: "6px", right: "6px", zIndex: 10 }}>
-        <Dropdown>
-          <Dropdown.Toggle
-            variant="light"
-            id="dropdown-basic"
-            style={{
-              backgroundColor: "white",
-              border: "1px solid #ccc",
-              color: "black",
-              boxShadow: "none",
-              minWidth: "90px",
-              height: "32px",
-              fontSize: "13px",
-              padding: "4px 8px",
-            }}
-          >
+      <div className="ui:mb-3 ui:flex ui:justify-end">
+        <Dropdown align="end">
+          <Dropdown.Toggle variant="light" size="sm" id="dropdown-basic" className="ui:min-w-[120px]">
             {typeLabel(selectedReportType)}
           </Dropdown.Toggle>
           <Dropdown.Menu>
-              <Dropdown.Item onClick={() => handleReportTypeChange("homework_reports")}>Homework</Dropdown.Item>
-              <Dropdown.Item onClick={() => handleReportTypeChange("pre_assessment_reports")}>Pre-Assessment</Dropdown.Item>
-              <Dropdown.Item onClick={() => handleReportTypeChange("post_assessment_reports")}>Post-Assessment</Dropdown.Item>
               <Dropdown.Item onClick={() => handleReportTypeChange("daily_quiz_reports")}>Daily-Quiz</Dropdown.Item>
               <Dropdown.Item onClick={() => handleReportTypeChange("weekly_quiz_reports")}>Weekly-Quiz</Dropdown.Item>
               <Dropdown.Item onClick={() => handleReportTypeChange("monthly_quiz_reports")}>Monthly-Quiz</Dropdown.Item>
-              <Dropdown.Item onClick={() => handleReportTypeChange("annual_reports")}>Annual</Dropdown.Item>
+              <Dropdown.Item onClick={() => handleReportTypeChange("final_exam_reports")}>Final Quiz</Dropdown.Item>
           </Dropdown.Menu>
         </Dropdown>
       </div>
 
       {/* Chart Wrapper */}
-      <div className="chart-wrapper" style={{ width: "100%", height: "280px", marginTop: "32px" }}>
+      <div className="ui:h-[280px] ui:w-full">
         <Bar data={chartData} options={chartOptions} />
       </div>
     </div>

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { Form, Button, Modal, Alert, Spinner } from "react-bootstrap";
 import { fetchTraineeProfile, updateTraineeProfile, mediaUrl } from "../../api/traineeAPIservice";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "../../utils/css/sidebar.css";
+import ProfileForm, { ProfileLoading } from "../../components/profile/ProfileForm";
 
 // Helper function to sanitize HTML error messages
 const sanitizeError = (errorText) => {
@@ -261,209 +261,39 @@ const TraineeProfileEdit = ({ username, dashboardData, onCancel, onUpdate }) => 
   };
 
   if (loading) {
-    return (
-      <div className="d-flex justify-content-center align-items-center" style={{ minHeight: "400px" }}>
-        <Spinner animation="border" role="status">
-          <span className="visually-hidden">Loading profile...</span>
-        </Spinner>
-      </div>
-    );
+    return <ProfileLoading />;
   }
 
   return (
-    <div style={{ padding: "20px" }}>
-      <div className="card shadow-sm">
-        <div className="card-header bg-primary text-white">
-          <h4 className="mb-0">
-            <i className="bi bi-person-circle me-2"></i>
-            Edit Profile
-          </h4>
-        </div>
-        <div className="card-body">
-          {error && (
-            <Alert variant="danger" dismissible onClose={() => setError("")}>
-              {sanitizeError(error)}
-            </Alert>
-          )}
-          {success && (
-            <Alert variant="success" dismissible onClose={() => setSuccess("")}>
-              {success}
-            </Alert>
-          )}
-
-          <Form onSubmit={handleSubmit}>
-            {/* Profile Picture */}
-            <div className="mb-4 text-center">
-              <div className="mb-3">
-                {previewImage ? (
-                  <div className="position-relative d-inline-block">
-                    <img
-                      src={previewImage}
-                      alt="Profile"
-                      style={{
-                        width: "150px",
-                        height: "150px",
-                        borderRadius: "50%",
-                        objectFit: "cover",
-                        border: "4px solid #dee2e6",
-                      }}
-                    />
-                    {formData.profile_picture && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger position-absolute top-0 end-0"
-                        onClick={handleRemoveImage}
-                        style={{ borderRadius: "50%" }}
-                      >
-                        <i className="bi bi-x"></i>
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div
-                    style={{
-                      width: "150px",
-                      height: "150px",
-                      borderRadius: "50%",
-                      backgroundColor: "#6366f1",
-                      color: "#fff",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: "3rem",
-                      fontWeight: "bold",
-                      margin: "0 auto",
-                    }}
-                  >
-                    {formData.name ? formData.name.charAt(0).toUpperCase() : "U"}
-                  </div>
-                )}
-              </div>
-              <Form.Group>
-                <Form.Label>
-                  <i className="bi bi-camera me-2"></i>
-                  Profile Picture
-                </Form.Label>
-                <Form.Control
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="mb-2"
-                />
-                <Form.Text className="text-muted">
-                  Upload an image (JPG, PNG, GIF). Max size: 5MB
-                </Form.Text>
-              </Form.Group>
-            </div>
-
-            {/* Name */}
-            <Form.Group className="mb-3">
-              <Form.Label>
-                <i className="bi bi-person me-2"></i>
-                Name
-              </Form.Label>
-              <Form.Control
-                type="text"
-                name="name"
-                value={formData.name}
-                onChange={handleInputChange}
-                placeholder="Enter your name"
-                maxLength={100}
-              />
-            </Form.Group>
-
-            {/* Department */}
-            <Form.Group className="mb-3">
-              <Form.Label>
-                <i className="bi bi-building me-2"></i>
-                Department <span className="text-danger">*</span>
-              </Form.Label>
-              <Form.Control
-                type="text"
-                name="department"
-                value={formData.department}
-                onChange={handleInputChange}
-                placeholder="Enter department"
-                required
-                maxLength={100}
-              />
-            </Form.Group>
-
-            {/* Designation */}
-            <Form.Group className="mb-3">
-              <Form.Label>
-                <i className="bi bi-briefcase me-2"></i>
-                Designation <span className="text-danger">*</span>
-              </Form.Label>
-              <Form.Control
-                type="text"
-                name="designation"
-                value={formData.designation}
-                onChange={handleInputChange}
-                placeholder="Enter designation"
-                required
-                maxLength={100}
-              />
-            </Form.Group>
-
-            {/* Employee ID (read-only) */}
-            {profile?.employee_id && (
-              <Form.Group className="mb-3">
-                <Form.Label>
-                  <i className="bi bi-id-card me-2"></i>
-                  Employee ID
-                </Form.Label>
-                <Form.Control
-                  type="text"
-                  value={profile.employee_id}
-                  disabled
-                  className="bg-light"
-                />
-                <Form.Text className="text-muted">Employee ID cannot be changed</Form.Text>
-              </Form.Group>
-            )}
-
-            {/* Action Buttons */}
-            <div className="d-flex justify-content-end gap-2 mt-4">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  if (onCancel) {
-                    onCancel();
-                  } else {
-                    // Fallback: go back to dashboard
-                    window.location.reload();
-                  }
-                }}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit" disabled={saving}>
-                {saving ? (
-                  <>
-                    <Spinner
-                      as="span"
-                      animation="border"
-                      size="sm"
-                      role="status"
-                      aria-hidden="true"
-                      className="me-2"
-                    />
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <i className="bi bi-check-circle me-2"></i>
-                    Save Changes
-                  </>
-                )}
-              </Button>
-            </div>
-          </Form>
-        </div>
-      </div>
-    </div>
+    <ProfileForm
+      error={error ? sanitizeError(error) : ""}
+      success={success}
+      onDismissError={() => setError("")}
+      onDismissSuccess={() => setSuccess("")}
+      onSubmit={handleSubmit}
+      previewImage={previewImage}
+      previewAlt="Profile"
+      initial={formData.name ? formData.name.charAt(0).toUpperCase() : "U"}
+      showRemove={!!formData.profile_picture}
+      onRemoveImage={handleRemoveImage}
+      fileInputId="trainee-profile-picture"
+      accept="image/*"
+      onFileChange={handleFileChange}
+      values={formData}
+      onChange={handleInputChange}
+      maxLength={100}
+      employeeId={profile?.employee_id}
+      onCancel={() => {
+        if (onCancel) {
+          onCancel();
+        } else {
+          // Fallback: go back to dashboard
+          window.location.reload();
+        }
+      }}
+      cancelDisabled={saving}
+      saving={saving}
+    />
   );
 };
 

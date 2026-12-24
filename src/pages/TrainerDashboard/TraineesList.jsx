@@ -1,8 +1,15 @@
 // src/pages/TrainerDashboard/TraineesList.jsx
 import React, { useState, useEffect, useMemo } from "react";
-import { Table, Alert, Spinner } from "react-bootstrap";
+import { X } from "lucide-react";
 import { fetchTrainees } from "../../api/trainerAPIservice";
 import "../../utils/css/Trainer CSS/TrainingReport.css";
+import { PageHeader, Panel, Button as UiButton } from "../../components/ui";
+import {
+  TableToolbar, SearchField, FilterSelect, DataTable, EmptyRow, TableLoading, TableError, tdClass,
+} from "../../components/ui/DataTable";
+
+const tdMid = tdClass.replace("ui:align-top", "ui:align-middle");
+const AVATAR = "ui:size-9 ui:shrink-0 ui:items-center ui:justify-center ui:rounded-full ui:bg-primary-soft ui:text-[12.5px] ui:font-semibold ui:text-primary-text";
 
 const TraineesList = () => {
   const [trainees, setTrainees] = useState([]);
@@ -68,152 +75,88 @@ const TraineesList = () => {
     return name[0].toUpperCase();
   };
 
-  if (loading) {
-    return <div className="loader">Loading...</div>;
-  }
-
-  if (error) {
-    return <div className="error">{error}</div>;
-  }
+  const filtersActive = Boolean(query || selectedDept);
 
   return (
-    <>
-      <div className="trainees-list">
-        <div className="d-flex justify-content-between align-items-center mb-4 header">
-          <h2 className="fw-bold text-white m-0">
-            <i className="bi bi-people" style={{ color: "#FFFFFF" }}></i>
-            {" "}
-            Total Trainees
-          </h2>
+    <div className="ui-scope">
+      <PageHeader
+        title="Total Trainees"
+        description={loading || error ? undefined : `${trainees.length} ${trainees.length === 1 ? "trainee" : "trainees"} assigned to you.`}
+      />
 
-          {/* Search box */}
-          <div className="search-wrap d-flex align-items-center gap-2">
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Search by Name, ID, Email, or Department"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              style={{ minWidth: 260 }}
-              aria-label="Search trainees"
-            />
-            {(query || selectedDept) && (
-              <button
-                type="button"
-                className="btn btn-outline-secondary"
-                onClick={() => { setQuery(""); setSelectedDept(""); }}
-                aria-label="Clear filters"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-        </div>
-
-        {filteredTrainees.length === 0 ? (
-          <div className="text-center my-5">
-            <div className="alert alert-info">
-              {query ? "No trainees found matching your search." : "No trainees found."}
-            </div>
-          </div>
+      <Panel>
+        {loading ? (
+          <TableLoading />
+        ) : error ? (
+          <TableError>{error}</TableError>
         ) : (
-          <div className="table-responsive">
-            <Table striped bordered hover className="table table-bordered table-hover align-middle shadow-sm">
-              <thead className="table-custom">
-                <tr>
-                  <th style={{ width: "70px" }}>Photo</th>
-                  <th>Name</th>
-                  <th>Employee ID</th>
-                  <th>
-                    <select
-                      value={selectedDept}
-                      onChange={e => setSelectedDept(e.target.value)}
-                      onClick={e => e.stopPropagation()}
-                      style={{
-                        width: "auto",
-                        background: "transparent",
-                        color: "#fff",
-                        border: "none",
-                        outline: "none",
-                        cursor: "pointer",
-                        fontWeight: 600,
-                        fontSize: "0.875rem",
-                        letterSpacing: "0.5px",
-                        textTransform: "uppercase",
-                        appearance: "auto",
-                        padding: 0,
-                      }}
-                    >
-                      <option value="" style={{ color: "#333", background: "#fff", fontWeight: 600 }}>All Departments</option>
-                      {uniqueDepts.map(d => (
-                        <option key={d} value={d} style={{ color: "#333", background: "#fff", fontWeight: 400, textTransform: "none" }}>{d}</option>
-                      ))}
-                    </select>
-                  </th>
-                  <th>Designation</th>
-                  <th>Email</th>
-                  <th>Username</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredTrainees.map((trainee, index) => (
-                  <tr key={index}>
-                    <td className="text-center align-middle">
-                      {trainee.profile_picture && !trainee.profile_picture.includes("default_profile") ? (
-                        <img
-                          src={trainee.profile_picture}
-                          alt={trainee.name}
-                          style={{
-                            width: "45px",
-                            height: "45px",
-                            borderRadius: "50%",
-                            objectFit: "cover",
-                          }}
-                          onError={(e) => {
-                            e.target.style.display = "none";
-                            if (e.target.nextSibling) {
-                              e.target.nextSibling.style.display = "flex";
-                            }
-                          }}
-                        />
-                      ) : (
-                        <div
-                          className="d-flex align-items-center justify-content-center"
-                          style={{
-                            width: "45px",
-                            height: "45px",
-                            borderRadius: "50%",
-                            backgroundColor: "#6c757d",
-                            color: "white",
-                            fontSize: "16px",
-                            fontWeight: "bold",
-                            margin: "0 auto",
-                            display: "flex",
-                          }}
-                        >
-                          {getInitials(trainee.name)}
-                        </div>
-                      )}
-                    </td>
-                    <td className="align-middle" style={{ fontWeight: "500" }}>{trainee.name || "N/A"}</td>
-                    <td className="align-middle">{trainee.employee_id || "N/A"}</td>
-                    <td className="align-middle">{trainee.department || "N/A"}</td>
-                    <td className="align-middle">{trainee.designation || "N/A"}</td>
-                    <td className="align-middle">{trainee.user?.email || "N/A"}</td>
-                    <td className="align-middle">{trainee.user?.username || "N/A"}</td>
-                  </tr>
+          <>
+            <TableToolbar
+              countLabel={filtersActive && filteredTrainees.length > 0 ? `Showing ${filteredTrainees.length} of ${trainees.length} trainees` : undefined}
+            >
+              <SearchField
+                id="trainees-search"
+                label="Search"
+                placeholder="Search by Name, ID, Email, or Department"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search trainees"
+              />
+              <FilterSelect id="trainees-department" label="Department" value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)}>
+                <option value="">All Departments</option>
+                {uniqueDepts.map((d) => (
+                  <option key={d} value={d}>{d}</option>
                 ))}
-              </tbody>
-            </Table>
-          </div>
+              </FilterSelect>
+              {filtersActive && (
+                <UiButton variant="ghost" onClick={() => { setQuery(""); setSelectedDept(""); }} aria-label="Clear filters">
+                  <X size={15} aria-hidden="true" /> Clear
+                </UiButton>
+              )}
+            </TableToolbar>
+
+            <DataTable label="Trainees" minWidth={860} headers={["Trainee", "Employee ID", "Department", "Designation", "Email", "Username"]}>
+              {filteredTrainees.length === 0 ? (
+                <EmptyRow colSpan={6}>{query ? "No trainees found matching your search." : "No trainees found."}</EmptyRow>
+              ) : (
+                filteredTrainees.map((trainee, index) => (
+                  <tr key={index}>
+                    <td className={tdMid}>
+                      <div className="ui:flex ui:items-center ui:gap-3">
+                        {trainee.profile_picture && !trainee.profile_picture.includes("default_profile") ? (
+                          <>
+                            <img
+                              src={trainee.profile_picture}
+                              alt={trainee.name}
+                              className="ui:size-9 ui:shrink-0 ui:rounded-full ui:object-cover"
+                              onError={(e) => {
+                                e.target.style.display = "none";
+                                if (e.target.nextSibling) {
+                                  e.target.nextSibling.style.display = "flex";
+                                }
+                              }}
+                            />
+                            <span style={{ display: "none" }} className={AVATAR} aria-hidden="true">{getInitials(trainee.name)}</span>
+                          </>
+                        ) : (
+                          <span className={AVATAR} style={{ display: "flex" }} aria-hidden="true">{getInitials(trainee.name)}</span>
+                        )}
+                        <span className="ui:font-medium">{trainee.name || "N/A"}</span>
+                      </div>
+                    </td>
+                    <td className={`${tdMid} ui-num`}>{trainee.employee_id || "N/A"}</td>
+                    <td className={`${tdMid}`}>{trainee.department || "N/A"}</td>
+                    <td className={`${tdMid}`}>{trainee.designation || "N/A"}</td>
+                    <td className={`${tdMid} ui:text-muted`}>{trainee.user?.email || "N/A"}</td>
+                    <td className={`${tdMid} ui:text-muted`}>{trainee.user?.username || "N/A"}</td>
+                  </tr>
+                ))
+              )}
+            </DataTable>
+          </>
         )}
-        {(query || selectedDept) && filteredTrainees.length > 0 && (
-          <div className="p-2 text-muted small text-end">
-            Showing {filteredTrainees.length} of {trainees.length} trainees
-          </div>
-        )}
-      </div>
-    </>
+      </Panel>
+    </div>
   );
 };
 

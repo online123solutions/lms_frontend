@@ -4,6 +4,10 @@ import { Modal, Button, Form, Alert } from "react-bootstrap";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { sendTrainerNotification, apiClient } from "../../api/trainerAPIservice";
 import "../../utils/css/Trainer CSS/trainernotification.css";
+import { Send } from "lucide-react";
+import { PageHeader, Badge, Button as UiButton, InlineError } from "../../components/ui";
+import { SearchField } from "../../components/ui/DataTable";
+import { NotifyGrid, NotifyCard, NotifyLoading, NotifyEmpty, NotifyPager, RecipientsBadge, NotifyTabs } from "../../components/notify/NotifyParts";
 
 const initialForm = {
   subject: "",
@@ -267,213 +271,161 @@ export default function TrainerNotify() {
   const deptDisabled =
     formData.mode !== "group" || !["employee", "both", "all"].includes(formData.audience);
 
-  return (
-    <div className="tn-wrap">
-      {/* Header / Controls */}
-      <div className="tn-header">
-        <div className="tn-tabs">
-          <button
-            className={`tn-tab ${activeTab === "sent" ? "active" : ""}`}
-            onClick={() => {
-              setActiveTab("sent");
-              loadSent({ pageArg: 1, searchArg: search.trim() });
-            }}
-          >
-            Sent
-          </button>
-          <button
-            className={`tn-tab ${activeTab === "inbox" ? "active" : ""}`}
-            onClick={() => {
-              setActiveTab("inbox");
-              loadInbox({ pageArg: 1, searchArg: search.trim(), fromAdminArg: fromAdminOnly });
-            }}
-          >
-            Inbox
-          </button>
-        </div>
+  const goSent = () => {
+    setActiveTab("sent");
+    loadSent({ pageArg: 1, searchArg: search.trim() });
+  };
+  const goInbox = () => {
+    setActiveTab("inbox");
+    loadInbox({ pageArg: 1, searchArg: search.trim(), fromAdminArg: fromAdminOnly });
+  };
 
-        <div className="tn-actions">
-          <input
-            className="tn-search"
+  return (
+    <div className="ui-scope">
+      <PageHeader
+        title="Notifications"
+        description="Send updates to your learners and read messages addressed to you."
+        actions={
+          <UiButton variant="primary" onClick={() => setShow(true)}>
+            <Send size={15} aria-hidden="true" /> Send Notification
+          </UiButton>
+        }
+      />
+
+      {/* Header / Controls */}
+      <div className="ui:mb-4 ui:flex ui:flex-wrap ui:items-end ui:justify-between ui:gap-3">
+        <NotifyTabs
+          tabs={[{ value: "sent", label: "Sent" }, { value: "inbox", label: "Inbox" }]}
+          active={activeTab}
+          onChange={(v) => (v === "sent" ? goSent() : goInbox())}
+        />
+        <div className="ui:flex ui:w-full ui:flex-wrap ui:items-end ui:gap-3 ui:sm:w-auto">
+          <SearchField
+            id="trainer-notif-search"
+            label="Search notifications"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search subject/message…"
           />
           {activeTab === "inbox" && (
-            <label className="tn-inline-filter">
+            <label className="ui:inline-flex ui:h-9 ui:cursor-pointer ui:items-center ui:gap-2 ui:text-[13px] ui:font-medium ui:text-fg">
               <input
                 type="checkbox"
+                className="ui:size-4 ui:accent-[var(--app-primary)]"
                 checked={fromAdminOnly}
                 onChange={(e) => setFromAdminOnly(e.target.checked)}
               />
-              <span> From Admin only</span>
+              From Admin only
             </label>
           )}
-          <Button className="tn-send-btn" onClick={() => setShow(true)}>
-            Send Notification
-          </Button>
         </div>
       </div>
 
       {/* Lists */}
       {activeTab === "sent" ? (
         <>
-          {sentError && <div className="tn-alert tn-alert-error">{sentError}</div>}
+          {sentError && <div className="ui:mb-3"><InlineError>{sentError}</InlineError></div>}
           {sentLoading ? (
-            <div className="tn-grid">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="tn-card skeleton" />
-              ))}
-            </div>
+            <NotifyLoading />
           ) : sentItems.length === 0 ? (
-            <div className="tn-empty">
-              <div className="emoji">📭</div>
-              <div>No notifications sent yet.</div>
-            </div>
+            <NotifyEmpty>No notifications sent yet.</NotifyEmpty>
           ) : (
             <>
-              <div className="tn-grid">
+              <NotifyGrid>
                 {sentItems.map((n) => (
-                  <div key={n.id} className="tn-card">
-                    <div className="tn-card-top">
-                      <div className="tn-title">{n.subject || "(No subject)"}</div>
-                      <div className="tn-when">{timeAgo(n.created_at)}</div>
-                    </div>
-                    {n.message && <div className="tn-body">{n.message}</div>}
-                    <div className="tn-chips">
-                      <span className="chip chip-type">Type: {n.notification_type}</span>
-                      <span className="chip chip-count">Recipients: {n.recipients_count}</span>
-                    </div>
-                    {n.link && (
-                      <div className="tn-link">
-                        <a href={n.link} target="_blank" rel="noreferrer">
-                          {n.link}
-                        </a>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <div className="tn-pager">
-                <span className="tn-count">
-                  Showing {sentItems.length} of {sentCount}
-                </span>
-                <div className="tn-page-controls">
-                  <button
-                    className="btn-outline"
-                    disabled={!sentPrev || sentPage <= 1}
-                    onClick={() =>
-                      loadSent({ pageArg: Math.max(1, sentPage - 1), searchArg: search.trim() })
+                  <NotifyCard
+                    key={n.id}
+                    subject={n.subject}
+                    when={timeAgo(n.created_at)}
+                    message={n.message}
+                    link={n.link}
+                    meta={
+                      <>
+                        <Badge tone="primary">Type: {n.notification_type}</Badge>
+                        <RecipientsBadge count={n.recipients_count} />
+                      </>
                     }
-                  >
-                    ← Prev
-                  </button>
-                  <span className="tn-page">Page {sentPage}</span>
-                  <button
-                    className="btn-primary"
-                    disabled={!sentNext}
-                    onClick={() => loadSent({ pageArg: sentPage + 1, searchArg: search.trim() })}
-                  >
-                    Next →
-                  </button>
-                </div>
-              </div>
+                  />
+                ))}
+              </NotifyGrid>
+
+              <NotifyPager
+                shown={sentItems.length}
+                count={sentCount}
+                page={sentPage}
+                canPrev={!!sentPrev && sentPage > 1}
+                canNext={!!sentNext}
+                onPrev={() => loadSent({ pageArg: Math.max(1, sentPage - 1), searchArg: search.trim() })}
+                onNext={() => loadSent({ pageArg: sentPage + 1, searchArg: search.trim() })}
+              />
             </>
           )}
         </>
       ) : (
         <>
-          {inboxError && <div className="tn-alert tn-alert-error">{inboxError}</div>}
+          {inboxError && <div className="ui:mb-3"><InlineError>{inboxError}</InlineError></div>}
           {inboxLoading ? (
-            <div className="tn-grid">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="tn-card skeleton" />
-              ))}
-            </div>
+            <NotifyLoading />
           ) : inboxItems.length === 0 ? (
-            <div className="tn-empty">
-              <div className="emoji">📬</div>
-              <div>No notifications received yet.</div>
-            </div>
+            <NotifyEmpty>No notifications received yet.</NotifyEmpty>
           ) : (
             <>
-              <div className="tn-grid">
+              <NotifyGrid>
                 {inboxItems.map((n) => (
-                  <div key={n.id} className="tn-card">
-                    <div className="tn-card-top">
-                      <div className="tn-title">{n.subject || "(No subject)"}</div>
-                      <div className="tn-when">{timeAgo(n.created_at)}</div>
-                    </div>
-
-                    {n.message && <div className="tn-body">{n.message}</div>}
-
-                    <div className="tn-chips">
-                      {/* n.sent_by = {username, role} from InboxNotificationSerializer */}
-                      {n.sent_by?.username && (
-                        <span className="chip chip-sender">
-                          From: {n.sent_by.username}
-                          {n.sent_by.role ? ` (${n.sent_by.role})` : ""}
-                        </span>
-                      )}
-                      <span className="chip chip-type">Type: {n.notification_type || "info"}</span>
-                      <span className={`chip ${n.read_at ? "chip-read" : "chip-unread"}`}>
-                        {n.read_at ? `Read: ${timeAgo(n.read_at)}` : "Unread"}
-                      </span>
-                    </div>
-
-                    {n.link && (
-                      <div className="tn-link">
-                        <a href={n.link} target="_blank" rel="noreferrer">
-                          {n.link}
-                        </a>
-                      </div>
-                    )}
-                  </div>
+                  <NotifyCard
+                    key={n.id}
+                    subject={n.subject}
+                    when={timeAgo(n.created_at)}
+                    message={n.message}
+                    link={n.link}
+                    unread={!n.read_at}
+                    meta={
+                      <>
+                        {/* n.sent_by = {username, role} from InboxNotificationSerializer */}
+                        {n.sent_by?.username && (
+                          <Badge>
+                            From: {n.sent_by.username}
+                            {n.sent_by.role ? ` (${n.sent_by.role})` : ""}
+                          </Badge>
+                        )}
+                        <Badge tone="primary">Type: {n.notification_type || "info"}</Badge>
+                        <Badge tone={n.read_at ? "success" : "warning"}>
+                          {n.read_at ? `Read: ${timeAgo(n.read_at)}` : "Unread"}
+                        </Badge>
+                      </>
+                    }
+                  />
                 ))}
-              </div>
+              </NotifyGrid>
 
-              <div className="tn-pager">
-                <span className="tn-count">
-                  Showing {inboxItems.length} of {inboxCount}
-                </span>
-                <div className="tn-page-controls">
-                  <button
-                    className="btn-outline"
-                    disabled={!inboxPrev || inboxPage <= 1}
-                    onClick={() =>
-                      loadInbox({
-                        pageArg: Math.max(1, inboxPage - 1),
-                        searchArg: search.trim(),
-                        fromAdminArg: fromAdminOnly,
-                      })
-                    }
-                  >
-                    ← Prev
-                  </button>
-                  <span className="tn-page">Page {inboxPage}</span>
-                  <button
-                    className="btn-primary"
-                    disabled={!inboxNext}
-                    onClick={() =>
-                      loadInbox({
-                        pageArg: inboxPage + 1,
-                        searchArg: search.trim(),
-                        fromAdminArg: fromAdminOnly,
-                      })
-                    }
-                  >
-                    Next →
-                  </button>
-                </div>
-              </div>
+              <NotifyPager
+                shown={inboxItems.length}
+                count={inboxCount}
+                page={inboxPage}
+                canPrev={!!inboxPrev && inboxPage > 1}
+                canNext={!!inboxNext}
+                onPrev={() =>
+                  loadInbox({
+                    pageArg: Math.max(1, inboxPage - 1),
+                    searchArg: search.trim(),
+                    fromAdminArg: fromAdminOnly,
+                  })
+                }
+                onNext={() =>
+                  loadInbox({
+                    pageArg: inboxPage + 1,
+                    searchArg: search.trim(),
+                    fromAdminArg: fromAdminOnly,
+                  })
+                }
+              />
             </>
           )}
         </>
       )}
 
       {/* Send Modal */}
-      <Modal show={show} onHide={closeAndReset} size="lg" centered>
+      <Modal show={show} onHide={closeAndReset} size="lg" centered className="ui-modal">
         <Modal.Header closeButton>
           <Modal.Title>Trainer Notification</Modal.Title>
         </Modal.Header>

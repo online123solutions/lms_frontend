@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchAdminTrainers, assignTrainerBranches, fetchDepartments } from '../../api/adminAPIservice';
+import { Check } from 'lucide-react';
+import { PageHeader, Panel, Button as UiButton, Badge, Skeleton, EmptyState } from '../../components/ui';
 
 export default function TrainerBranchAssignment() {
   const [trainers, setTrainers] = useState([]);
@@ -43,133 +45,85 @@ export default function TrainerBranchAssignment() {
     setTimeout(() => setMessage({ id: null, text: '', error: false }), 3000);
   };
 
-  if (loading) return <div style={{ padding: 24 }}>Loading trainers…</div>;
-
   return (
-    <div style={{ padding: '24px 16px', maxWidth: 900, margin: '0 auto' }}>
-      <h3 style={{ marginBottom: 4, fontWeight: 700 }}>Trainer Branch Assignment</h3>
-      <p style={{ color: '#666', marginBottom: 24, fontSize: 14 }}>
-        Select which branches each trainer can view. When branches are assigned, the trainer sees
-        trainees and reports from those branches only. If none are assigned, they see their own
-        department by default.
-      </p>
+    <div className="ui-scope ui:mx-auto ui:max-w-[960px]">
+      <PageHeader
+        title="Trainer Branch Assignment"
+        description="Select which branches each trainer can view. When branches are assigned, the trainer sees trainees and reports from those branches only. If none are assigned, they see their own department by default."
+      />
 
-      {trainers.length === 0 && (
-        <p style={{ color: '#999' }}>No trainers found.</p>
-      )}
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {trainers.map(trainer => (
-          <div
-            key={trainer.id}
-            style={{
-              background: '#fff',
-              border: '1px solid #e0e0e0',
-              borderRadius: 10,
-              padding: '16px 20px',
-              boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
-            }}
-          >
-            {/* Trainer header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-              <div
-                style={{
-                  width: 40, height: 40, borderRadius: '50%',
-                  background: '#393939', color: '#fff',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontWeight: 700, fontSize: 16, flexShrink: 0,
-                }}
+      {loading ? (
+        <div className="ui:flex ui:flex-col ui:gap-4" aria-label="Loading trainers…">
+          {[0, 1].map((i) => <Skeleton key={i} className="ui:h-40 ui:w-full" />)}
+        </div>
+      ) : trainers.length === 0 ? (
+        <Panel><EmptyState title="No trainers found." /></Panel>
+      ) : (
+        <div className="ui:flex ui:flex-col ui:gap-4">
+          {trainers.map(trainer => {
+            const assigned = trainer.assigned_departments || [];
+            return (
+              <Panel
+                key={trainer.id}
+                as="article"
+                title={trainer.name || trainer.username}
+                description={<>@{trainer.username} · Own dept: <strong className="ui:font-semibold">{trainer.department || '—'}</strong></>}
               >
-                {(trainer.name || trainer.username).charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 15 }}>{trainer.name || trainer.username}</div>
-                <div style={{ fontSize: 12, color: '#888' }}>
-                  @{trainer.username} &nbsp;·&nbsp; Own dept: <strong>{trainer.department || '—'}</strong>
+                <div className="ui:p-5">
+                  <fieldset>
+                    <legend className="ui:mb-2.5 ui:text-[12.5px] ui:font-medium ui:text-muted">Branches</legend>
+                    <div className="ui:flex ui:flex-wrap ui:gap-2">
+                      {departments.map(dept => {
+                        const val = dept.value ?? dept;
+                        const label = dept.label ?? dept;
+                        const checked = assigned.includes(val);
+                        return (
+                          <label
+                            key={val}
+                            className={`ui:inline-flex ui:cursor-pointer ui:select-none ui:items-center ui:gap-1.5 ui:rounded-full ui:border ui:px-3 ui:py-1.5 ui:text-[13px] ui:transition-colors ui:has-[:focus-visible]:ring-[3px] ui:has-[:focus-visible]:ring-primary/30 ${
+                              checked
+                                ? "ui:border-primary ui:bg-primary-soft ui:font-semibold ui:text-primary-text"
+                                : "ui:border-line-strong ui:bg-surface ui:text-fg ui:hover:bg-hover"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleDept(trainer, val)}
+                              className="ui:sr-only"
+                            />
+                            {checked && <Check size={13} strokeWidth={3} aria-hidden="true" />}
+                            {label}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
                 </div>
-              </div>
-            </div>
 
-            {/* Branch checkboxes */}
-            <div
-              style={{
-                display: 'flex', flexWrap: 'wrap', gap: '8px 12px', marginBottom: 14,
-              }}
-            >
-              {departments.map(dept => {
-                const val = dept.value ?? dept;
-                const label = dept.label ?? dept;
-                const checked = (trainer.assigned_departments || []).includes(val);
-                return (
-                  <label
-                    key={val}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 6,
-                      padding: '5px 12px',
-                      border: `1.5px solid ${checked ? '#1a73e8' : '#ccc'}`,
-                      borderRadius: 20,
-                      background: checked ? '#e8f0fe' : '#f9f9f9',
-                      cursor: 'pointer',
-                      fontSize: 13,
-                      fontWeight: checked ? 600 : 400,
-                      color: checked ? '#1a73e8' : '#444',
-                      transition: 'all 0.15s',
-                      userSelect: 'none',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleDept(trainer, val)}
-                      style={{ display: 'none' }}
-                    />
-                    {checked && <span style={{ fontSize: 11 }}>✓</span>}
-                    {label}
-                  </label>
-                );
-              })}
-            </div>
+                <div className="ui:flex ui:flex-wrap ui:items-center ui:gap-3 ui:border-t ui:border-line ui:px-5 ui:py-3">
+                  <UiButton variant="primary" size="sm" onClick={() => save(trainer)} disabled={saving === trainer.id}>
+                    {saving === trainer.id ? 'Saving…' : 'Save'}
+                  </UiButton>
 
-            {/* Footer */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button
-                onClick={() => save(trainer)}
-                disabled={saving === trainer.id}
-                style={{
-                  padding: '7px 20px',
-                  background: '#1a73e8',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 7,
-                  fontWeight: 600,
-                  fontSize: 13,
-                  cursor: saving === trainer.id ? 'not-allowed' : 'pointer',
-                  opacity: saving === trainer.id ? 0.7 : 1,
-                }}
-              >
-                {saving === trainer.id ? 'Saving…' : 'Save'}
-              </button>
+                  {assigned.length === 0 && (
+                    <Badge tone="warning">No branches assigned — using own department</Badge>
+                  )}
+                  {assigned.length > 0 && (
+                    <Badge tone="success">{trainer.assigned_departments.length} branch(es) assigned</Badge>
+                  )}
 
-              {(trainer.assigned_departments || []).length === 0 && (
-                <span style={{ fontSize: 12, color: '#f59e0b' }}>
-                  No branches assigned — using own department
-                </span>
-              )}
-              {(trainer.assigned_departments || []).length > 0 && (
-                <span style={{ fontSize: 12, color: '#22c55e' }}>
-                  {trainer.assigned_departments.length} branch(es) assigned
-                </span>
-              )}
-
-              {message.id === trainer.id && (
-                <span style={{ fontSize: 12, color: message.error ? '#ef4444' : '#22c55e' }}>
-                  {message.text}
-                </span>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
+                  {message.id === trainer.id && (
+                    <span role="status" className={`ui:text-[12.5px] ui:font-medium ${message.error ? 'ui:text-danger-text' : 'ui:text-success-text'}`}>
+                      {message.text}
+                    </span>
+                  )}
+                </div>
+              </Panel>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

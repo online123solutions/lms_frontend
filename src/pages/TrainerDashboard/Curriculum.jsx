@@ -8,6 +8,9 @@ import {
 } from "../../api/trainerAPIservice";
 import "../../utils/css/Trainer CSS/Curriculum.css";
 import "../../index.css";
+import { CheckCircle2, PlayCircle } from "lucide-react";
+import { Panel, PageHeader, Select, Skeleton, InlineError, ProgressBar, Button as UiButton } from "../../components/ui";
+import { LessonMaterials, LessonViewer, ProgressStatusBadge } from "../../components/course/CurriculumParts";
 
 /* ------------------- ENV / URL HELPERS ------------------- */
 const IS_DEV = ["localhost", "127.0.0.1"].includes(window.location.hostname);
@@ -55,22 +58,6 @@ const getLessonPk = (obj) =>
   toInt(obj?.lesson);
 const getCourseId = (obj) =>
   toInt(obj?.courseId) ?? toInt(obj?.course_id) ?? toInt(obj?.course);
-
-/* ------------------- UI HELPERS ------------------- */
-const StatusBadge = ({ status }) => {
-  const s = (status || "not_started").toLowerCase();
-  const text =
-    s === "in_progress"
-      ? "In Progress"
-      : s.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  const tone =
-    s === "completed"
-      ? "success"
-      : s === "in_progress"
-      ? "warning"
-      : "secondary";
-  return <span className={`badge badge-${tone}`}>{text}</span>;
-};
 
 /* =========================================================
    MAIN COMPONENT
@@ -278,193 +265,124 @@ const Curriculum = () => {
   };
 
   /* ------------------- RENDER ------------------- */
-  if (loading) return <p>Loading...</p>;
-  if (error) return <p>Error: {error}</p>;
+  if (loading) {
+    return (
+      <div className="ui-scope">
+        <PageHeader title="Curriculum" />
+        <div className="ui:grid ui:gap-5 ui:xl:grid-cols-[340px_minmax(0,1fr)]">
+          <Panel bodyClassName="ui:flex ui:flex-col ui:gap-3 ui:p-5" aria-label="Loading...">
+            <Skeleton className="ui:h-4 ui:w-24" />
+            <Skeleton className="ui:h-10 ui:w-full" />
+            <Skeleton className="ui:h-10 ui:w-full" />
+          </Panel>
+          <Panel bodyClassName="ui:p-5"><Skeleton className="ui:h-[420px] ui:w-full" /></Panel>
+        </div>
+      </div>
+    );
+  }
+  if (error) return <div className="ui-scope"><Panel><InlineError>Error: {error}</InlineError></Panel></div>;
+
+  const lessonPk = getLessonPk(selectedTopic || {});
 
   return (
-    <div className="container1">
-      <aside className="sidebar1">
-        <h2>Curriculum</h2>
+    <div className="ui-scope">
+      <PageHeader title="Curriculum" description="Open lesson materials and track your delivery progress." />
 
-        {/* Subject (course) selector — value is numeric course id */}
-        <select
-          value={selectedSubjectId ?? ""}
-          onChange={(e) => {
-            const id = toInt(e.target.value);
-            setSelectedSubjectId(id);
-          }}
-        >
-          <option value="">Select a Subject</option>
-          {subjects.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-
-        {/* Topic (lesson) selector — value is numeric lesson pk */}
-        {selectedSubjectId != null && (
-          <select
-            onChange={(e) => handleTopicSelect(e.target.value)}
-            value={getLessonPk(selectedTopic || {}) ?? ""}
-          >
-            <option value="">Select a Topic</option>
-            {topics.map((l) => {
-              const lid = getLessonPk(l);
-              return (
-                <option key={lid ?? l.name} value={lid ?? ""}>
-                  {l.name}
+      <div className="ui:grid ui:grid-cols-1 ui:items-start ui:gap-5 ui:xl:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="ui:flex ui:min-w-0 ui:flex-col ui:gap-5 ui:xl:sticky ui:xl:top-20">
+          <Panel title="Select a lesson" bodyClassName="ui:flex ui:flex-col ui:gap-4 ui:p-5">
+            {/* Subject (course) selector — value is numeric course id */}
+            <Select
+              id="cur-subject"
+              label="Subject"
+              value={selectedSubjectId ?? ""}
+              onChange={(e) => {
+                const id = toInt(e.target.value);
+                setSelectedSubjectId(id);
+              }}
+            >
+              <option value="">Select a Subject</option>
+              {subjects.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
                 </option>
-              );
-            })}
-          </select>
-        )}
+              ))}
+            </Select>
 
-        {selectedTopic && (
-          <>
-            <div className="progress-meta">
-              <div>
-                <b>Status:</b> <StatusBadge status={selectedProgress.status} />
+            {/* Topic (lesson) selector — value is numeric lesson pk */}
+            {selectedSubjectId != null && (
+              <Select
+                id="cur-topic"
+                label="Topic"
+                onChange={(e) => handleTopicSelect(e.target.value)}
+                value={getLessonPk(selectedTopic || {}) ?? ""}
+              >
+                <option value="">Select a Topic</option>
+                {topics.map((l) => {
+                  const lid = getLessonPk(l);
+                  return (
+                    <option key={lid ?? l.name} value={lid ?? ""}>
+                      {l.name}
+                    </option>
+                  );
+                })}
+              </Select>
+            )}
+
+            {selectedTopic && (
+              <div className="ui:border-t ui:border-line ui:pt-4">
+                <div className="ui:mb-2 ui:text-[12px] ui:font-semibold ui:uppercase ui:tracking-[0.04em] ui:text-muted">Materials</div>
+                <LessonMaterials topic={selectedTopic} activeUrl={rawUrl} toAbsolute={toAbsolute} onOpen={handleContentDisplay} />
               </div>
-              <div className="mono">
-                <b>Percent:</b> {selectedProgress.percent ?? 0}%
+            )}
+          </Panel>
+
+          {selectedTopic && (
+            <Panel title="Lesson progress" bodyClassName="ui:p-5">
+              <div className="ui:mb-3 ui:flex ui:items-center ui:justify-between ui:text-[13px]">
+                <span className="ui:text-muted">Status</span>
+                <ProgressStatusBadge status={selectedProgress.status} />
               </div>
-            </div>
+              <div className="ui:flex ui:items-baseline ui:justify-between ui:text-[13px]">
+                <span className="ui:text-muted">Percent</span>
+                <span className="ui-num ui:text-[18px] ui:font-semibold ui:text-fg">{selectedProgress.percent ?? 0}%</span>
+              </div>
+              <ProgressBar value={Number(selectedProgress.percent) || 0} label="Lesson progress" className="ui:mt-2" />
 
-            <div className="lesson-buttons">
-              {selectedTopic.lessonPlanUrl && (
-                <button
-                  onClick={() =>
-                    handleContentDisplay(selectedTopic.lessonPlanUrl)
-                  }
-                >
-                  Lesson Plan
-                </button>
-              )}
-              {selectedTopic.lessonPpt && (
-                <button
-                  onClick={() => handleContentDisplay(selectedTopic.lessonPpt)}
-                >
-                  Lesson PPT
-                </button>
-              )}
-              {selectedTopic.videoUrl && (
-                <button
-                  onClick={() => handleContentDisplay(selectedTopic.videoUrl)}
-                >
-                  Tutorial Video
-                </button>
-              )}
-            </div>
-
-            <div className="lesson-buttons" style={{ marginTop: 8 }}>
               {selectedProgress.status !== "completed" && (
-                <>
-                  <button
-                    className="btn btn-sm btn-outline-primary"
-                    disabled={savingKey === `${getLessonPk(selectedTopic)}:start`}
+                <div className="ui:mt-4 ui:grid ui:grid-cols-1 ui:gap-2">
+                  <UiButton
+                    disabled={savingKey === `${lessonPk}:start`}
                     onClick={() => updateProgress("start")}
                   >
-                    {savingKey === `${getLessonPk(selectedTopic)}:start`
-                      ? "..."
-                      : "Mark Started"}
-                  </button>
-                  <button
-                    className="btn btn-sm btn-success"
-                    disabled={
-                      savingKey === `${getLessonPk(selectedTopic)}:complete`
-                    }
+                    <PlayCircle size={15} aria-hidden="true" />
+                    {savingKey === `${lessonPk}:start` ? "..." : "Mark Started"}
+                  </UiButton>
+                  <UiButton
+                    variant="primary"
+                    disabled={savingKey === `${lessonPk}:complete`}
                     onClick={() => updateProgress("complete")}
                   >
-                    {savingKey === `${getLessonPk(selectedTopic)}:complete`
-                      ? "..."
-                      : "Mark Completed"}
-                  </button>
-                </>
-              )}
-              {/* {["completed", "in_progress"].includes(
-                (selectedProgress.status || "").toLowerCase()
-              ) &&
-               (
-                <button
-                  className="btn btn-sm btn-outline-secondary"
-                  disabled={savingKey === `${getLessonPk(selectedTopic)}:reset`}
-                  onClick={() => updateProgress("reset")}
-                >
-                  {savingKey === `${getLessonPk(selectedTopic)}:reset`
-                    ? "..."
-                    : "Reset"}
-                </button>
-              )
-              } */}
-            </div>
-          </>
-        )}
-      </aside>
-
-      <main className="content1">
-        <div className="lesson-content1">
-          {selectedTopic ? (
-            <>
-              <h3 className="lesson-title">{selectedTopic.name}</h3>
-
-              {IS_DEV && rawUrl && /\.(ppt|pptx|doc|docx)$/i.test(rawUrl) && (
-                <div className="dev-fallback">
-                  <b>Preview unavailable in development.</b>
-                  <div style={{ marginTop: 8 }}>
-                    <a href={rawUrl} target="_blank" rel="noreferrer">
-                      Open original file
-                    </a>{" "}
-                    |{" "}
-                    <a href={rawUrl} download>
-                      Download
-                    </a>
-                  </div>
+                    <CheckCircle2 size={15} aria-hidden="true" />
+                    {savingKey === `${lessonPk}:complete` ? "..." : "Mark Completed"}
+                  </UiButton>
                 </div>
               )}
-
-              <div className="viewer-wrapper">
-                {IS_DEV &&
-                isPdfNative &&
-                rawUrl.toLowerCase().endsWith(".pdf") ? (
-                  <object
-                    key={rawUrl}
-                    data={rawUrl}
-                    type="application/pdf"
-                    className="viewer-frame"
-                  >
-                    <p>
-                      PDF preview not supported.{" "}
-                      <a href={rawUrl} target="_blank" rel="noreferrer">
-                        Open PDF
-                      </a>
-                    </p>
-                  </object>
-                ) : viewerUrl ? (
-                  <>
-                    <iframe
-                      key={viewerUrl}
-                      src={viewerUrl}
-                      title="Lesson Content"
-                      className="viewer-frame"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </>
-                ) : (
-                  <div className="empty-space1">
-                    <p>Select content to view</p>
-                  </div>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="empty-space1">
-              <p>Select a lesson to view content</p>
-            </div>
+            </Panel>
           )}
         </div>
-      </main>
+
+        <Panel title={selectedTopic ? selectedTopic.name : "Lesson content"}>
+          <LessonViewer
+            topic={selectedTopic}
+            isDev={IS_DEV}
+            rawUrl={rawUrl}
+            viewerUrl={viewerUrl}
+            isPdfNative={isPdfNative}
+            pdfFallbackText="PDF preview not supported."
+          />
+        </Panel>
+      </div>
     </div>
   );
 };

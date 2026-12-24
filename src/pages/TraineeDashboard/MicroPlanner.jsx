@@ -1,7 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { Modal, Button, Form, Spinner } from "react-bootstrap";
+import { Modal, Button, Form } from "react-bootstrap";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "../../utils/css/Trainee CSS/Microplanner.css";
+import { Eye } from "lucide-react";
+import { PageHeader, Panel, Button as UiButton } from "../../components/ui";
+import {
+  PlannerToolbar, FilterSelect, PlannerTable, EmptyRow, PlannerLoading, PlannerError, DayModules, ModeBadge, tdClass,
+} from "../../components/planner/PlannerParts";
 import { fetchMicroPlanner } from "../../api/traineeAPIservice";
 
 const MicroPlanner = () => {
@@ -51,97 +56,60 @@ const MicroPlanner = () => {
   );
 
   return (
-    <div className="macro-planner">
-      <div className="header d-flex justify-content-between align-items-center mb-4">
-        <div className="micro-title">
-          <h2 className="fw-bold text-white mb-0">
-            <i className="bi bi-calendar-check me-2"></i>
-            Planner
-          </h2>
-        </div>
-      </div>
+    <div className="ui-scope">
+      <PageHeader title="Planner" description="Your weekly plan of days, modules and sessions." />
 
-      {loading ? (
-        <div className="text-center my-5">
-          <Spinner animation="border" variant="success" />
-        </div>
-      ) : error ? (
-        <p className="text-danger text-center">{error}</p>
-      ) : (
-        <div className="table-responsive">
-          {/* NOTE: class name corrected to micro-planner-table */}
-          <table className="table table-bordered table-hover align-middle shadow-sm micro-planner-table">
-            <thead className="table-custom">
-              <tr>
-                <th>Month</th>
-                <th>
-                  <div className="d-flex flex-column">
-                    <span>Week</span>
-                    <Form.Select
-                      className="form-select form-select-sm mt-1"
-                      onChange={(e) => setSelectedWeek(e.target.value)}
-                      value={selectedWeek}
-                      style={{ fontSize: '0.875rem', padding: '0.25rem 0.5rem' }}
-                    >
-                      <option value="">All Weeks</option>
-                      {weekOptions.map((week) => (
-                        <option key={week} value={week}>
-                          {week}
-                        </option>
-                      ))}
-                    </Form.Select>
-                  </div>
-                </th>
-                <th>Days & Modules</th>
-                <th>Department</th>
-                <th>Sessions</th>
-                <th>Mode</th>
-                <th>Details</th>
-              </tr>
-            </thead>
-            <tbody>
+      <Panel>
+        {loading ? (
+          <PlannerLoading />
+        ) : error ? (
+          <PlannerError>{error}</PlannerError>
+        ) : (
+          <>
+            <PlannerToolbar count={filteredPlanners.length}>
+              <FilterSelect id="planner-week" label="Week" onChange={(e) => setSelectedWeek(e.target.value)} value={selectedWeek}>
+                <option value="">All Weeks</option>
+                {weekOptions.map((week) => (
+                  <option key={week} value={week}>
+                    {week}
+                  </option>
+                ))}
+              </FilterSelect>
+            </PlannerToolbar>
+            <PlannerTable label="Planner" headers={["Month", "Week", "Days & Modules", "Department", "Sessions", "Mode", "Details"]}>
               {filteredPlanners.length > 0 ? (
                 filteredPlanners.map((planner) => {
                   const days = planner.days ? planner.days.split(",").map((d) => d.trim()) : [];
                   const modules = Array.isArray(planner.name_of_topic) ? planner.name_of_topic : [];
-                  const dayModuleList = days.map((day, index) => `${day}: ${modules[index] || "N/A"}`).join(", ");
                   return (
                     <tr key={planner.id}>
-                      <td>{planner.month}</td>
-                      <td>{planner.week}</td>
-                      <td>{dayModuleList || "N/A"}</td>
-                      <td>{planner.department}</td>
-                      <td>{planner.no_of_sessions}</td>
-                      <td>{planner.mode}</td>
-                      <td>
-                        <Button
-                          variant="outline-info"
-                          size="sm"
-                          onClick={() => handleShowModal(planner)}
-                        >
-                          <i className="bi bi-eye"></i> View
-                        </Button>
+                      <td className={tdClass}>{planner.month}</td>
+                      <td className={`${tdClass} ui:whitespace-nowrap`}>{planner.week}</td>
+                      <td className={`${tdClass} ui:min-w-[240px]`}><DayModules days={days} modules={modules} /></td>
+                      <td className={tdClass}>{planner.department}</td>
+                      <td className={`${tdClass} ui-num`}>{planner.no_of_sessions}</td>
+                      <td className={tdClass}><ModeBadge mode={planner.mode} /></td>
+                      <td className={tdClass}>
+                        <UiButton size="sm" onClick={() => handleShowModal(planner)} aria-label={`View ${planner.week || "planner"} details`}>
+                          <Eye size={15} aria-hidden="true" /> View
+                        </UiButton>
                       </td>
                     </tr>
                   );
                 })
               ) : (
-                <tr>
-                  <td colSpan="7" className="text-center text-muted">
-                    No Microplanner found for selected week.
-                  </td>
-                </tr>
+                <EmptyRow colSpan={7}>No Microplanner found for selected week.</EmptyRow>
               )}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </PlannerTable>
+          </>
+        )}
+      </Panel>
 
       <Modal 
         show={showModal} 
         onHide={handleCloseModal} 
         centered
-        className="microplanner-modal"
+        className="microplanner-modal ui-modal"
         style={{ maxHeight: "calc(100vh - 40px)" }}
       >
         <Modal.Header closeButton>

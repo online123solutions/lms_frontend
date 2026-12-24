@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import "../../../utils/css/QuizManager.css";
 import { getQuizOptions, listManagedQuizzes, deleteQuiz } from "../../../api/quizAdminAPI";
 import QuizFormModal from "./QuizFormModal";
 import QuizQuestions from "./QuizQuestions";
 import { ConfirmModal } from "./Modal";
 import QuizStatus from "./QuizStatus";
+import useDebouncedValue from "../../../utils/useDebouncedValue";
 
 const fmt = (iso) =>
   iso ? new Date(iso).toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -17,19 +18,27 @@ export default function QuizManager() {
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("");
+  const [page, setPage] = useState(1);
+  const [count, setCount] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const debouncedSearch = useDebouncedValue(search.trim());
 
   const [formQuiz, setFormQuiz] = useState(null); // quiz being edited, or "new"
   const [openQuizId, setOpenQuizId] = useState(null); // questions view
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Paginated, searched and filtered on the server
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await listManagedQuizzes(department ? { department } : {});
-    if (res.success) setQuizzes(Array.isArray(res.data) ? res.data : res.data?.results || []);
-    else setError(res.error);
+    const res = await listManagedQuizzes({ page, department: department || undefined, search: debouncedSearch || undefined });
+    if (res.success) {
+      setQuizzes(res.data?.results || []);
+      setCount(res.data?.count || 0);
+      setHasNext(Boolean(res.data?.next));
+    } else setError(res.error);
     setLoading(false);
-  }, [department]);
+  }, [page, department, debouncedSearch]);
 
   useEffect(() => {
     (async () => {
@@ -39,11 +48,6 @@ export default function QuizManager() {
     })();
   }, []);
   useEffect(() => { load(); }, [load]);
-
-  const visible = useMemo(() => {
-    const s = search.trim().toLowerCase();
-    return s ? quizzes.filter((q) => `${q.quiz_name} ${q.topic}`.toLowerCase().includes(s)) : quizzes;
-  }, [quizzes, search]);
 
   const typeLabel = (v) => options.quiz_types.find((t) => t.value === v)?.label || v;
   const openQuiz = quizzes.find((q) => q.id === openQuizId);
@@ -67,7 +71,8 @@ export default function QuizManager() {
     const res = await deleteQuiz(deleting.id, deleting.attempts_count > 0);
     setBusy(false);
     if (res.success) {
-      setQuizzes((qs) => qs.filter((q) => q.id !== deleting.id));
+      if (quizzes.length === 1 && page > 1) setPage((p) => p - 1); // deleted the last row on this page
+      else load(); // refill the page
       setNotice(`Deleted “${deleting.quiz_name}”.`);
     } else {
       setError(res.error);
@@ -97,8 +102,8 @@ export default function QuizManager() {
           </div>
 
           <div className="qm-filters" style={{ marginBottom: 14 }}>
-            <input className="qm-input" placeholder="Search by name or topic" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <select className="qm-select" value={department} onChange={(e) => setDepartment(e.target.value)}>
+            <input className="qm-input" placeholder="Search by name or topic" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+            <select className="qm-select" value={department} onChange={(e) => { setDepartment(e.target.value); setPage(1); }}>
               <option value="">All departments</option>
               {options.departments.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
             </select>
@@ -109,11 +114,11 @@ export default function QuizManager() {
 
           {loading ? (
             <div className="qm-empty">Loading quizzes…</div>
-          ) : !visible.length ? (
+          ) : !quizzes.length ? (
             <div className="qm-empty">
               <div className="big">🗂️</div>
-              <div>{quizzes.length ? "No quizzes match your search." : "No quizzes yet."}</div>
-              {!quizzes.length && (
+              <div>{debouncedSearch || department ? "No quizzes match your search." : "No quizzes yet."}</div>
+              {!(debouncedSearch || department) && (
                 <button className="qm-btn primary" style={{ marginTop: 12 }} onClick={() => setFormQuiz("new")}>
                   + Create your first quiz
                 </button>
@@ -134,7 +139,7 @@ export default function QuizManager() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((q) => (
+                  {quizzes.map((q) => (
                     <tr key={q.id}>
                       <td>
                         <div className="qm-qname">{q.quiz_name}</div>
@@ -156,6 +161,14 @@ export default function QuizManager() {
                   ))}
                 </tbody>
               </table>
+              <div className="qm-pager">
+                <span className="qm-muted">Showing {quizzes.length} of {count}</span>
+                <div className="qm-actions">
+                  <button className="qm-btn sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>‹ Prev</button>
+                  <span className="qm-muted">Page {page}</span>
+                  <button className="qm-btn sm" disabled={!hasNext} onClick={() => setPage((p) => p + 1)}>Next ›</button>
+                </div>
+              </div>
             </div>
           )}
         </>

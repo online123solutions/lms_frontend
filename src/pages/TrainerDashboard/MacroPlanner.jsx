@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Modal, Button, Form, Spinner } from "react-bootstrap";
+import { Modal, Button, Form } from "react-bootstrap";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "../../utils/css/Trainer CSS/Macroplanner.css";
 import {
@@ -9,6 +9,11 @@ import {
 } from "../../api/trainerAPIservice";
 import { fetchDepartments } from "../../api/adminAPIservice";
 import "../../index.css";
+import { Plus, Pencil } from "lucide-react";
+import { PageHeader, Panel, Button as UiButton } from "../../components/ui";
+import {
+  PlannerToolbar, FilterSelect, PlannerTable, EmptyRow, PlannerLoading, PlannerError, RoleBadge, tdClass,
+} from "../../components/planner/PlannerParts";
 
 const MacroPlanner = () => {
   const [planners, setPlanners] = useState([]);
@@ -107,94 +112,58 @@ const MacroPlanner = () => {
   );
 
   return (
-    <div className="macro-planner">
-      {/* HEADER: now responsive using flex-column on mobile */}
-      <div className="header d-flex justify-content-between align-items-center mb-4">
-        <h2 className="fw-bold text-white mb-0">
-          <i className="bi bi-calendar me-2" style={{ color: "#FFFFFF" }}></i>
-          Road Map
-        </h2>
+    <div className="ui-scope">
+      <PageHeader
+        title="Road Map"
+        description="Training road map by duration, department and module."
+        actions={
+          <UiButton variant="primary" onClick={() => handleShowModal()}>
+            <Plus size={16} aria-hidden="true" /> Add Road Map
+          </UiButton>
+        }
+      />
 
-        <Button
-          variant="info"
-          onClick={() => handleShowModal()}
-          className="macro-btn shadow-sm"
-        >
-          <i className="bi bi-plus-circle me-2"></i>Add Road Map
-        </Button>
-      </div>
-
-      {loading ? (
-        <div className="text-center my-5">
-          <Spinner animation="border" variant="primary" />
-        </div>
-      ) : error ? (
-        <p className="text-danger text-center">{error}</p>
-      ) : (
-        <div className="table-responsive">
-          <table className="macro-planner-table">
-            <thead>
-              <tr>
-                <th>
-                  <div className="d-flex flex-column">
-                    <span>Duration</span>
-                    <Form.Select
-                      className="form-select form-select-sm mt-1"
-                      onChange={(e) => setSelectedWeek(e.target.value)}
-                      value={selectedWeek}
-                      style={{ fontSize: '0.875rem', padding: '0.25rem 0.5rem' }}
-                    >
-                      <option value="">All Weeks</option>
-                      {weekOptions.map((week) => (
-                        <option key={week} value={week}>
-                          {week}
-                        </option>
-                      ))}
-                    </Form.Select>
-                  </div>
-                </th>
-                <th>Department</th>
-                <th>Module</th>
-                <th>Role</th>
-                <th>Modify</th>
-              </tr>
-            </thead>
-            <tbody>
+      <Panel>
+        {loading ? (
+          <PlannerLoading />
+        ) : error ? (
+          <PlannerError>{error}</PlannerError>
+        ) : (
+          <>
+            <PlannerToolbar count={filteredPlanners.length}>
+              <FilterSelect id="roadmap-week" label="Week" onChange={(e) => setSelectedWeek(e.target.value)} value={selectedWeek}>
+                <option value="">All Weeks</option>
+                {weekOptions.map((week) => (
+                  <option key={week} value={week}>
+                    {week}
+                  </option>
+                ))}
+              </FilterSelect>
+            </PlannerToolbar>
+            <PlannerTable label="Road Map" headers={["Duration", "Department", "Module", "Role", "Modify"]}>
               {filteredPlanners.length > 0 ? (
                 filteredPlanners.map((planner) => (
                   <tr key={planner.id}>
-                    <td data-label="Duration">{planner.duration}</td>
-                    <td data-label="Department">{planner.department}</td>
-                    <td data-label="Module">{planner.module}</td>
-                    <td data-label="Role" className="text-capitalize">
-                      {planner.role}
-                    </td>
-                    <td data-label="Modify">
-                      <Button
-                        variant="outline-primary"
-                        size="sm"
-                        className="w-100 w-md-auto"
-                        onClick={() => handleShowModal(planner)}
-                      >
-                        <i className="bi bi-pencil"></i> Edit
-                      </Button>
+                    <td className={`${tdClass} ui:whitespace-nowrap`}>{planner.duration}</td>
+                    <td className={tdClass}>{planner.department}</td>
+                    <td className={`${tdClass} ui:font-medium`}>{planner.module}</td>
+                    <td className={tdClass}><RoleBadge role={planner.role} /></td>
+                    <td className={tdClass}>
+                      <UiButton size="sm" onClick={() => handleShowModal(planner)} aria-label={`Edit ${planner.module || "road map"}`}>
+                        <Pencil size={14} aria-hidden="true" /> Edit
+                      </UiButton>
                     </td>
                   </tr>
                 ))
               ) : (
-                <tr>
-                  {/* colSpan fixed to 5 (number of columns) */}
-                  <td colSpan="5" className="text-center text-muted">
-                    No Macroplanner found for selected week.
-                  </td>
-                </tr>
+                <EmptyRow colSpan={5}>No Macroplanner found for selected week.</EmptyRow>
               )}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </PlannerTable>
+          </>
+        )}
+      </Panel>
 
-      <Modal show={showModal} onHide={handleCloseModal} centered>
+      <Modal show={showModal} onHide={handleCloseModal} centered className="ui-modal">
         <Modal.Header closeButton>
           <Modal.Title>
             {currentPlanner ? "Modify MacroPlanner" : "Add MacroPlanner"}

@@ -1,14 +1,45 @@
 import PropTypes from "prop-types";
 import styled from "styled-components";
+import { useEffect, useRef } from "react";
+import { CheckCircle2, AlertCircle } from "lucide-react";
 
 const Popup = ({ isOpen, message, onClose }) => {
+  const closeRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    closeRef.current?.focus();
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
+  // Messages come from the caller; failures mention "fail" or "error".
+  const isProblem = /fail|error/i.test(message);
+  const Icon = isProblem ? AlertCircle : CheckCircle2;
+
   return (
-    <div className="popup-overlay">
-      <div className="popup-container">
-        <h2>{message}</h2>
-        <button onClick={onClose}>Close</button>
+    <div className="ui-scope ui-fade ui:fixed ui:inset-0 ui:z-[1000] ui:grid ui:place-items-center ui:bg-overlay ui:p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="popup-message"
+        onClick={(e) => e.stopPropagation()}
+        className="ui-pop ui:w-full ui:max-w-[380px] ui:rounded-panel ui:border ui:border-line ui:bg-surface ui:p-6 ui:text-center ui:shadow-modal"
+      >
+        <span className={`ui:mx-auto ui:grid ui:size-12 ui:place-items-center ui:rounded-full ${isProblem ? "ui:bg-danger-soft ui:text-danger-text" : "ui:bg-success-soft ui:text-success-text"}`}>
+          <Icon size={24} aria-hidden="true" />
+        </span>
+        <h2 id="popup-message" className="ui:mt-4 ui:text-[17px] ui:font-semibold ui:leading-snug ui:text-fg">{message}</h2>
+        <button
+          ref={closeRef}
+          onClick={onClose}
+          className="ui:mt-6 ui:inline-flex ui:h-10 ui:w-full ui:items-center ui:justify-center ui:rounded-control ui:bg-primary ui:text-[14px] ui:font-semibold ui:text-on-primary ui:transition-colors ui:hover:bg-primary-hover"
+        >
+          Close
+        </button>
       </div>
     </div>
   );

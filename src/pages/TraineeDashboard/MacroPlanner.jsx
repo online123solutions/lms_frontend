@@ -1,10 +1,13 @@
 // MacroPlanner.jsx (Trainee view — read-only, uses trainee API only)
 import React, { useState, useEffect } from "react";
-import { Form, Spinner } from "react-bootstrap";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "../../utils/css/Trainer CSS/Macroplanner.css";
 import { fetchMacroPlanner } from "../../api/traineeAPIservice"; // trainee API
 import "../../index.css";
+import { PageHeader, Panel } from "../../components/ui";
+import {
+  PlannerToolbar, FilterSelect, PlannerTable, EmptyRow, PlannerLoading, PlannerError, RoleBadge, tdClass,
+} from "../../components/planner/PlannerParts";
 
 const MacroPlanner = () => {
   const [planners, setPlanners] = useState([]);
@@ -53,84 +56,43 @@ const MacroPlanner = () => {
   );
 
   return (
-    <div className="macro-planner">
-      {/* Header layout (matches Trainer visual layout) */}
-      <div className="header d-flex justify-content-between align-items-center mb-4">
-        <h2 className="fw-bold text-white mb-0" title="Road Map">
-          {/* inline svg fallback for icon (safe if icon font not loaded) */}
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-            focusable="false"
-            style={{ width: 34, height: 34, marginRight: 8 }}
-          >
-            <rect x="3" y="5" width="18" height="16" rx="2" stroke="white" strokeWidth="1.6" fill="none" />
-            <path d="M16 3v4M8 3v4" stroke="white" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>Road Map</h2>
+    <div className="ui-scope">
+      <PageHeader title="Road Map" description="Your training road map by duration, department and module." />
 
-        {/* Trainee view: no Add button (read-only) */}
-        <div style={{ minWidth: 120 }} /> {/* placeholder to keep spacing consistent */}
-      </div>
-
-      {loading ? (
-        <div className="text-center my-5">
-          <Spinner animation="border" variant="primary" />
-        </div>
-      ) : error ? (
-        <p className="text-danger text-center">{error}</p>
-      ) : (
-        <div className="table-responsive">
-          <table className="macro-planner-table">
-            <thead>
-              <tr>
-                <th>
-                  <div className="d-flex flex-column">
-                    <span>Duration</span>
-                    <Form.Select
-                      className="form-select form-select-sm mt-1"
-                      onChange={(e) => setSelectedWeek(e.target.value)}
-                      value={selectedWeek}
-                      style={{ fontSize: '0.875rem', padding: '0.25rem 0.5rem' }}
-                    >
-                      <option value="">All Weeks</option>
-                      {weekOptions.map((week) => (
-                        <option key={week} value={week}>
-                          {week}
-                        </option>
-                      ))}
-                    </Form.Select>
-                  </div>
-                </th>
-                <th>Department</th>
-                <th>Module</th>
-                <th>Role</th>
-              </tr>
-            </thead>
-            <tbody>
+      <Panel>
+        {loading ? (
+          <PlannerLoading />
+        ) : error ? (
+          <PlannerError>{error}</PlannerError>
+        ) : (
+          <>
+            <PlannerToolbar count={filteredPlanners.length}>
+              <FilterSelect id="roadmap-week" label="Week" onChange={(e) => setSelectedWeek(e.target.value)} value={selectedWeek}>
+                <option value="">All Weeks</option>
+                {weekOptions.map((week) => (
+                  <option key={week} value={week}>
+                    {week}
+                  </option>
+                ))}
+              </FilterSelect>
+            </PlannerToolbar>
+            <PlannerTable label="Road Map" headers={["Duration", "Department", "Module", "Role"]}>
               {filteredPlanners.length > 0 ? (
                 filteredPlanners.map((planner) => (
                   <tr key={planner.id}>
-                    <td data-label="Duration">{planner.duration}</td>
-                    <td data-label="Department">{planner.department}</td>
-                    <td data-label="Module">{planner.module}</td>
-                    <td data-label="Role" className="text-capitalize">
-                      {planner.role}
-                    </td>
+                    <td className={`${tdClass} ui:whitespace-nowrap`}>{planner.duration}</td>
+                    <td className={tdClass}>{planner.department}</td>
+                    <td className={`${tdClass} ui:font-medium`}>{planner.module}</td>
+                    <td className={tdClass}><RoleBadge role={planner.role} /></td>
                   </tr>
                 ))
               ) : (
-                <tr>
-                  <td colSpan="4" className="text-center text-muted">
-                    No Macroplanner found for selected week.
-                  </td>
-                </tr>
+                <EmptyRow colSpan={4}>No Macroplanner found for selected week.</EmptyRow>
               )}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </PlannerTable>
+          </>
+        )}
+      </Panel>
     </div>
   );
 };

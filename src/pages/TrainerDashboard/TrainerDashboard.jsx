@@ -1,12 +1,13 @@
 // src/pages/Trainer/TrainerDashboard.jsx
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import AppShell from "../../components/layout/AppShell";
+import SopLibrary from "../../components/sop/SopLibrary";
 import PropTypes from "prop-types";
 import { fetchTrainerDashboard, mediaUrl, fetchSOP, fetchStandardLibrary, apiClient } from "../../api/trainerAPIservice";
 import { logout, changePassword } from "../../api/apiservice";
 import { Dropdown, Button, Modal, Form, InputGroup } from "react-bootstrap";
 import "bootstrap-icons/font/bootstrap-icons.css";
-import Loader from "../../UIcomponents/dashboard/loader";
 import TeacherDashboardContent from "./TrainerDashboardContent";
 import MacroPlanner from "./MacroPlanner";
 import MicroPlanner from "./MicroPlanner";
@@ -19,8 +20,6 @@ import TrainerProgress from "./TrainerProgress";
 import TrainerTaskReviews from "./TrainerTaskReviews";
 import TrainerProfileEdit from "./TrainerProfileEdit";
 import TraineesList from "./TraineesList";
-import HamButton from "../../Components/Hamburger";
-import logoS1 from "../../assets/sol_logo.png";
 import "../../utils/css/sidebar.css";
 import "../../utils/css/sidebar-fix.css";
 
@@ -51,7 +50,6 @@ const TrainerDashboard = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [showDropdown, setShowDropdown] = useState(false);
 
   // SOP & Library
   const [sops, setSops] = useState([]);
@@ -90,8 +88,6 @@ const TrainerDashboard = () => {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const sidebarWidth = isCollapsed ? 60 : 280;
-  const sidebarTransition = isMobile ? "transform 0.25s ease" : "width 0.4s ease-in-out";
 
   // Force no collapse in mobile (overlay mode)
   useEffect(() => {
@@ -230,71 +226,6 @@ const TrainerDashboard = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-useEffect(() => {
-  if (typeof window === "undefined") return;
-  const aside = () => document.querySelector("aside.sidebar");
-  const applySafeState = () => {
-    const el = aside();
-    if (!el) return;
-    if (!isMobile) {
-      // force safe desktop state
-      el.style.transform = "none";
-      el.style.webkitTransform = "none";
-      el.style.transition = "width 0.4s ease-in-out";
-    } else {
-      // keep mobile behavior controlled by app state (open/close)
-      if (isSidebarOpen) {
-        el.style.transform = "translateX(0)";
-        el.style.webkitTransform = "translateX(0)";
-      } else {
-        el.style.transform = "translateX(-110%)";
-        el.style.webkitTransform = "translateX(-110%)";
-      }
-      el.style.transition = "transform 0.25s ease";
-    }
-  };
-
-  // apply immediately
-  setTimeout(applySafeState, 10);
-
-  // Observe attribute changes so we can log and re-apply safety
-  let mo;
-  const setupObserver = () => {
-    const el = aside();
-    if (!el) return;
-    mo = new MutationObserver((mutations) => {
-      // log changes and reapply safe state
-      mutations.forEach(m => {
-        if (m.attributeName === "style" || m.attributeName === "class") {
-          const computed = getComputedStyle(el).transform;
-          console.warn("[sidebar-observer] style/class changed — computed transform:", computed, " classList:", el.className);
-          // reapply safe state after a tiny delay (let mutating code finish)
-          setTimeout(applySafeState, 5);
-        }
-      });
-    });
-    mo.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
-  };
-
-  // initial setup (if sidebar not present immediately, wait a bit)
-  const t = setInterval(() => {
-    if (document.querySelector("aside.sidebar")) {
-      clearInterval(t);
-      setupObserver();
-      applySafeState();
-    }
-  }, 50);
-
-  // also re-apply whenever isMobile/isSidebarOpen changes
-  applySafeState();
-
-  return () => {
-    clearInterval(t);
-    if (mo) mo.disconnect();
-  };
-}, [isMobile, isSidebarOpen, isCollapsed]);
-
-
   const handleLogout = useCallback(async () => {
     const result = await logout();
     if (result.success) {
@@ -375,45 +306,6 @@ useEffect(() => {
   };
 
   // --- Renderers (unchanged) ---
-  const renderSOPItem = (sop) => (
-    <div key={sop.id} style={{ background: "#fff", borderRadius: 12, boxShadow: "0 1px 4px rgba(0,0,0,.08)", padding: 16, display: "grid", gap: 6 }}>
-      <div style={{ fontWeight: 700 }}>{sop.title}</div>
-      {sop.note && <div style={{ opacity: 0.8, fontSize: 14 }}>{sop.note}</div>}
-      <div style={{ fontSize: 12, opacity: 0.7 }}>
-        {sop.department ? <>Dept: {sop.department} · </> : null}
-        {sop.target_role ? <>Role: {sop.target_role}</> : null}
-        {sop.created_at ? <> · {new Date(sop.created_at).toLocaleString()}</> : null}
-      </div>
-      {sop.file && (
-        <div style={{ marginTop: 6 }}>
-          <a href={mediaUrl ? mediaUrl(sop.file) : sop.file} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
-            View PDF
-          </a>
-        </div>
-      )}
-    </div>
-  );
-
-  const renderLibraryItem = (item) => (
-    <div key={item.id} style={{ background: "#fff", borderRadius: 12, boxShadow: "0 1px 4px rgba(0,0,0,.08)", padding: 16, display: "grid", gap: 6 }}>
-      <div style={{ fontWeight: 700 }}>{item.title}</div>
-      {item.note && <div style={{ opacity: 0.8, fontSize: 14 }}>{item.note}</div>}
-      <div style={{ fontSize: 12, opacity: 0.7 }}>
-        {item.department ? <>Dept: {item.department} · </> : null}
-        {item.target_role ? <>Role: {item.target_role}</> : null}
-        {Array.isArray(item.tags) && item.tags.length ? <> · Tags: {item.tags.join(", ")}</> : null}
-        {item.created_at ? <> · {new Date(item.created_at).toLocaleString()}</> : null}
-      </div>
-      {item.file && (
-        <div style={{ marginTop: 6 }}>
-          <a href={mediaUrl ? mediaUrl(item.file) : item.file} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
-            View File
-          </a>
-        </div>
-      )}
-    </div>
-  );
-
   const renderContent = () => {
     switch (activeContent) {
       case "dashboard": return <TeacherDashboardContent data={data} onNavigate={(content) => setActiveContent(content)} />;
@@ -458,228 +350,67 @@ useEffect(() => {
       case "trainerProgress": return <TrainerProgress />;
       case "taskReviews": return <TrainerTaskReviews />;
       case "trainees": return <TraineesList />;
-      case "sops": {
+      case "sops":
         return (
-          <div className="sop-page">
-            <div style={{ display: "flex", gap: 8, marginBottom: 16, alignItems: "center", flexWrap: "wrap" }}>
-              <div className="segmented" role="tablist" aria-label="SOPs and Library">
-                <button
-                  type="button"
-                  className={`seg-btn ${sopsTab === "sops" ? "active" : ""}`}
-                  role="tab"
-                  aria-selected={sopsTab === "sops"}
-                  onClick={() => { setSopsTab("sops"); localStorage.setItem("sopsTab", "sops"); }}
-                >
-                  SOPs
-                </button>
-                <button
-                  type="button"
-                  className={`seg-btn ${sopsTab === "library" ? "active" : ""}`}
-                  role="tab"
-                  aria-selected={sopsTab === "library"}
-                  onClick={() => { setSopsTab("library"); localStorage.setItem("sopsTab", "library"); }}
-                >
-                  Standard Library
-                </button>
-              </div>
-            </div>
-            {sopsTab === "sops" ? (
-              sopsLoading ? <Loader /> :
-              sopsError ? <div style={{ padding: 16, color: "crimson" }}>{sopsError}</div> :
-              !sops?.length ? <div style={{ padding: 16 }}>No SOPs assigned to you yet.</div> :
-              <div style={{ display: "grid", gap: 12 }}>{sops.map(renderSOPItem)}</div>
-            ) : (
-              libraryLoading ? <Loader /> :
-              libraryError ? <div style={{ padding: 16, color: "crimson" }}>{libraryError}</div> :
-              !library?.length ? <div style={{ padding: 16 }}>No items available in the Standard Library for your role.</div> :
-              <div style={{ display: "grid", gap: 12 }}>{library.map(renderLibraryItem)}</div>
-            )}
-          </div>
+          <SopLibrary
+            sopsTab={sopsTab}
+            onTabChange={(tab) => { setSopsTab(tab); localStorage.setItem("sopsTab", tab); }}
+            sops={sops}
+            sopsLoading={sopsLoading}
+            sopsError={sopsError}
+            library={library}
+            libraryLoading={libraryLoading}
+            libraryError={libraryError}
+            mediaUrl={mediaUrl}
+          />
         );
-      }
       default: return <div style={{ padding: 20 }}>Select an option</div>;
     }
   };
 
-  if (loading) return <Loader />;
-  if (error) return <div style={{ padding: 20 }}>{error}</div>;
+  const handleMenuSelect = (key) => {
+    setActiveContent(key);
+    localStorage.setItem("activeContent", key);
+    // Mark all notifications as read when notifications tab is clicked
+    if (key === "notifications") {
+      markAllNotificationsAsRead();
+    }
+    if (isMobile && isSidebarOpen) {
+      setTimeout(() => setIsSidebarOpen(false), 150);
+    }
+  };
+
+  const handleProfile = () => {
+    setActiveContent("profile");
+    if (isMobile && isSidebarOpen) {
+      setTimeout(() => setIsSidebarOpen(false), 150);
+    }
+  };
 
   return (
-    <div className="dashboard">
-      {/* Mobile hamburger */}
-      <div className="mobile-sidebar-toggle" aria-hidden={isSidebarOpen}>
-        <HamButton onClick={() => setIsSidebarOpen(true)} aria-label="Open sidebar" />
-      </div>
-
-      {/* Mobile backdrop */}
-      <div
-        className={`mobile-backdrop ${isSidebarOpen ? "show" : ""}`}
-        onClick={() => setIsSidebarOpen(false)}
-        role="button"
-        aria-label="Close sidebar backdrop"
-        tabIndex={-1}
-      />
-
-            {/* Updated: Sidebar styles for consistent width/animation */}
-      <aside
-        className={`sidebar ${isCollapsed ? "collapsed" : ""} ${isSidebarOpen ? "open" : ""}`}
-        style={{
-          position: "fixed", 
-          top: 0,
-          left: 0,
-          width: sidebarWidth,
-          height: isMobile ? "100vh" : "auto",
-          minHeight: "100vh",
-          display: "flex",
-          flexDirection: "column",
-          zIndex: 2000,
-          transition: sidebarTransition,
-          overflow: "visible",      // 🔥 KEY
-          paddingTop: 16,
-          backgroundColor: "#393939",
-        }}
+    <>
+      <AppShell
+        roleLabel="Trainer"
+        menu={MENU}
+        activeKey={activeContent}
+        onSelect={handleMenuSelect}
+        badges={{ notifications: unreadNotificationCount }}
+        user={{ name, subtitle: "Trainer" }}
+        onProfile={handleProfile}
+        onChangePassword={() => setShowChangePasswordModal(true)}
+        onLogout={handleLogout}
+        collapsed={isCollapsed}
+        onToggleCollapse={() => setIsCollapsed((v) => !v)}
+        mobileOpen={isSidebarOpen}
+        onMobileOpenChange={setIsSidebarOpen}
+        isMobile={isMobile}
+        helpKey="sops"
+        extraTitles={{ profile: "Profile" }}
+        loading={loading}
+        error={error}
       >
-        <div className="sidebar-header brand" title={name ? `Logged in as ${name}` : ""} style={{ background: "transparent", border: "none", padding: "0px 0 0 0", marginTop: 0, flexShrink: 0 }}>
-          <div className="profile-chip" style={{ margin: 0, padding: 0 }}>
-            {!isCollapsed ? (
-              <img
-                src={logoS1}
-                alt="Steel Study"
-                className="sidebar-logo"
-              />
-            ) : (
-              <img
-                src={logoS1}
-                alt="Steel Study"
-                className="sidebar-logo"
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="sidebar-sep" style={{ flexShrink: 0 }} />
-
-        <div style={{ flex: 1, overflowY: "auto", padding: "10px 0" }}>
-          {MENU.map((item) => (
-            <div
-              key={item.key}
-              className={`sidebar-item ${activeContent === item.key ? "active" : ""}`}
-              onClick={() => {
-                const newContent = item.key;
-                setActiveContent(newContent);
-                localStorage.setItem("activeContent", newContent);
-                
-                // Mark all notifications as read when notifications tab is clicked
-                if (newContent === "notifications") {
-                  markAllNotificationsAsRead();
-                }
-                
-                // Updated: Delay close in mobile to allow content switch to render
-                if (isMobile && isSidebarOpen) {
-                  setTimeout(() => setIsSidebarOpen(false), 150);
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  const newContent = item.key;
-                  setActiveContent(newContent);
-                  localStorage.setItem("activeContent", newContent);
-                  
-                  // Mark all notifications as read when notifications tab is clicked
-                  if (newContent === "notifications") {
-                    markAllNotificationsAsRead();
-                  }
-                  
-                  if (isMobile && isSidebarOpen) {
-                    setTimeout(() => setIsSidebarOpen(false), 150);
-                  }
-                  e.preventDefault();  // Prevent scroll jump
-                }
-              }}
-              title={isCollapsed ? item.label : undefined}
-            >
-              <i className={`bi ${item.icon} sidebar-icon`} />
-              {!isCollapsed && (
-                <span className="sidebar-text">
-                  {item.label}
-                  {item.key === "notifications" && unreadNotificationCount > 0 && (
-                    <span 
-                      className="badge rounded-pill bg-danger ms-2"
-                    >
-                      {unreadNotificationCount}
-                    </span>
-                  )}
-                </span>
-              )}
-              {activeContent === item.key && <span className="active-glow" aria-hidden="true" />}
-            </div>
-          ))}
-        </div>
-
-        {/* Bottom settings / logout (same spot as Admin) */}
-        <div
-            className="sidebar-bottom-section"
-            style={{
-              flexShrink: 0,
-              paddingBottom: 12,
-            }}
-          >
-          {/* Settings */}
-          <div
-            className={`sidebar-item settings-item ${showDropdown ? "open" : ""}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowDropdown(!showDropdown);
-            }}
-          >
-            <i className="bi bi-gear sidebar-icon"></i>
-            <span className="sidebar-text">Settings</span>
-          </div>
-
-          {/* Custom dropdown menu */}
-          {showDropdown && (
-            <div className="sidebar-settings-menu">
-              <div
-                className="settings-menu-item"
-                onClick={() => {
-                  setActiveContent("profile");
-                  setShowDropdown(false);
-                  if (isMobile && isSidebarOpen) {
-                    setTimeout(() => setIsSidebarOpen(false), 150);
-                  }
-                }}
-              >
-                <i className="bi bi-person"></i>
-                <span>Profile</span>
-              </div>
-
-              <div
-                className="settings-menu-item"
-                onClick={() => {
-                  setShowDropdown(false);
-                  setShowChangePasswordModal(true);
-                }}
-              >
-                <i className="bi bi-key"></i>
-                <span>Change Password</span>
-              </div>
-            </div>
-          )}
-
-          <div
-            className="sidebar-item"
-            onClick={handleLogout}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") handleLogout(); }}
-          >
-            <i className="bi bi-box-arrow-right sidebar-icon"></i>
-            {!isCollapsed && <span className="sidebar-text">Logout</span>}
-          </div>
-        </div>
-      </aside>
+        {!loading && (data || !error) ? renderContent() : null}
+      </AppShell>
 
       {/* Change Password Modal */}
       <Modal 
@@ -788,21 +519,7 @@ useEffect(() => {
           </Button>
         </Modal.Footer>
       </Modal>
-
-      {/* Updated: Main content margin only for desktop */}
-      <main
-        className="content-panel"
-        style={{
-          marginLeft: isMobile ? 0 : sidebarWidth, // 🔥 offset for fixed sidebar
-          padding: "20px",
-          height: "100vh",
-          overflowY: "auto",      // 🔥 SCROLL HERE ONLY
-          transition: "margin-left 0.3s ease",
-        }}
-      >
-        {renderContent()}
-      </main>
-    </div>
+    </>
   );
 };
 

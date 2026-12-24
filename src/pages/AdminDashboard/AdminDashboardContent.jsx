@@ -14,12 +14,20 @@ import {
   Legend,
   Filler,
 } from "chart.js";
-import { fetchAdminDashboard, fetchLMSEngagement, fetchRecentActivity } from "../../api/adminAPIservice";
+import { fetchAdminDashboard, fetchLMSEngagement, fetchRecentActivity, fetchActiveUsers } from "../../api/adminAPIservice";
+import { SearchField } from "../../components/ui/DataTable";
+import { NotifyPager } from "../../components/notify/NotifyParts";
+import useDebouncedValue from "../../utils/useDebouncedValue";
 import { logout, changePassword } from "../../api/apiservice";
 import { API_BASE } from "../../api/config";
 import logoSO from "../../assets/logo1.png";
 import { mediaUrl } from "../../api/traineeAPIservice";
-import logoS1 from "../../assets/sol_log1.png";
+import {
+  BookPlus, Megaphone, FilePlus2, UserPlus, FileQuestion, Users, Library, GraduationCap, ArrowLeft,
+  LogIn, ClipboardCheck, CheckCircle2, MessageCircleQuestion, Upload, Activity,
+} from "lucide-react";
+import { PageHeader, Panel, Badge, Button as UiButton, EmptyState, InlineError, KpiStrip, KpiCell, ActivitySection } from "../../components/ui";
+import { useChartColors, baseChartOptions } from "../../theme/chartColors";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend,Filler);
 
@@ -33,7 +41,7 @@ class ErrorBoundary extends Component {
 
   render() {
     if (this.state.error) {
-      return <div style={{ padding: 20, color: "red" }}>Error: {this.state.error}</div>;
+      return <div role="alert" className="ui:rounded-panel ui:border ui:border-line ui:bg-surface ui:px-5 ui:py-4 ui:text-[13.5px] ui:text-danger-text">Error: {this.state.error}</div>;
     }
     return this.props.children;
   }
@@ -98,6 +106,12 @@ const AdminDashboardContent = () => {
   const [activeLearners, setActiveLearners] = useState([]);
   const [showActiveLearnersModal, setShowActiveLearnersModal] = useState(false);
   const [showActiveLearnersPage, setShowActiveLearnersPage] = useState(false);
+  const [learnersPage, setLearnersPage] = useState(1);
+  const [learnersCount, setLearnersCount] = useState(0);
+  const [learnersHasNext, setLearnersHasNext] = useState(false);
+  const [learnersSearch, setLearnersSearch] = useState("");
+  const [learnersError, setLearnersError] = useState("");
+  const debouncedLearnersSearch = useDebouncedValue(learnersSearch.trim());
   const [error, setError] = useState(null);
 
   // Change Password States
@@ -137,16 +151,6 @@ const AdminDashboardContent = () => {
             data.profile_picture ||
             "";
           setProfilePic(mediaUrl(rawPic) || "");
-          setActiveLearners(
-            (data.active_users || []).map((user) => ({
-              id: user.id,
-              username: user.username,
-              full_name: user.full_name || "",
-              email: user.email || "",
-              profile_type: user.profile_type || "Unknown",
-              department: user.department || "",
-            }))
-          );
         } else {
           setError(result.error || "Failed to load admin dashboard data.");
         }
@@ -156,6 +160,31 @@ const AdminDashboardContent = () => {
     };
     if (username) loadDashboard();
   }, [username]);
+
+  // Active learners table: loaded page by page when the Active Learners view is open
+  useEffect(() => {
+    if (!showActiveLearnersPage) return;
+    let stale = false;
+    (async () => {
+      const res = await fetchActiveUsers({ page: learnersPage, search: debouncedLearnersSearch || undefined });
+      if (stale) return;
+      setLearnersError(res.success ? "" : res.error || "Failed to load active learners.");
+      if (!res.success) return;
+      setLearnersCount(res.data.count || 0);
+      setLearnersHasNext(Boolean(res.data.next));
+      setActiveLearners(
+        (res.data.results || []).map((user) => ({
+          id: user.id,
+          username: user.username,
+          full_name: user.full_name || "",
+          email: user.email || "",
+          profile_type: user.profile_type || "Unknown",
+          department: user.department || "",
+        }))
+      );
+    })();
+    return () => { stale = true; };
+  }, [showActiveLearnersPage, learnersPage, debouncedLearnersSearch]);
 
   // LMS Engagement
   useEffect(() => {
@@ -341,34 +370,36 @@ const AdminDashboardContent = () => {
 
   const { labels, data } = buildEngagementSeries(lmsEngagementData, selectedMonth);
 
+  const chartColors = useChartColors();
   const lineChartData = {
     labels,
     datasets: [
       {
         label: `Engagement Count (${selectedMonth || "—"})`,
         data,
-        borderColor: "rgba(75, 192, 192, 1)",
-        backgroundColor: "rgba(75, 192, 192, 0.2)",
+        borderColor: chartColors.primary,
+        backgroundColor: `${chartColors.primary}1F`,
+        pointBackgroundColor: chartColors.primary,
+        borderWidth: 2,
         fill: true,
         tension: 0.3,
+        cubicInterpolationMode: "monotone",
         pointRadius: 3,
       },
     ],
   };
 
+  const baseOpts = baseChartOptions(chartColors);
+  const axisTitle = (text) => ({ display: true, text, color: chartColors.muted, font: { family: "Inter", size: 11, weight: "500" } });
   const lineChartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
+    ...baseOpts,
     plugins: {
-      legend: { position: "top" },
-      title: {
-        display: true,
-        text: "LMS Engagement by Day",
-      },
+      ...baseOpts.plugins,
+      title: { display: false, text: "LMS Engagement by Day" },
     },
     scales: {
-      x: { title: { display: true, text: "Date" } },
-      y: { title: { display: true, text: "Login Count" }, beginAtZero: true, ticks: { precision: 0 } },
+      x: { ...baseOpts.scales.x, title: axisTitle("Date") },
+      y: { ...baseOpts.scales.y, title: axisTitle("Login Count"), beginAtZero: true, ticks: { ...baseOpts.scales.y.ticks, precision: 0 } },
     },
   };
 
@@ -449,89 +480,17 @@ const AdminDashboardContent = () => {
     return initials;
   };
 
+  const quickActivities = [
+    { text: "Add Courses",       icon: BookPlus,     link: `${API_BASE}/admin/` },
+    { text: "Push Notification", icon: Megaphone,    link: "#", onClick: () => alert("Open notification modal") },
+    { text: "Add Lesson",        icon: FilePlus2,    link: `${API_BASE}/admin/` },
+    { text: "Add User",          icon: UserPlus,     link: `${API_BASE}/admin/` },
+    { text: "Add Quiz",          icon: FileQuestion, link: `${API_BASE}/admin/` },
+  ];
+
   return (
     <ErrorBoundary>
-      <div className="teacher-dashboard-content1">
-        {error && <div style={{ padding: 20, color: "red" }}>Error: {error}</div>}
-        <div className="top-bar1">
-          <div className="top-bar-left1">
-            {[
-              { number: activeLearnerCount, text: "Active Learners", className: "purple", onClick: handleActiveLearnersClick },
-              { number: courseCount, text: "Courses", className: "pink", onClick: () => setShowModal(true) },
-              { number: traineeCount, text: "Total Trainees", className: "cyan" },
-            ].map((item, index) => (
-              <div
-                key={index}
-                className={`top-bar-card1 ${item.className}`}
-                onClick={item.onClick}
-                style={{ cursor: item.onClick ? "pointer" : "default" }}
-              >
-                <div className="number1">{item.number}</div>
-                <div className="text1">{item.text}</div>
-              </div>
-            ))}
-          </div>
-
-          <div className="top-bar-middle1">
-            <img
-              src={logoS1}
-              alt="Trainer Logo"
-              style={{
-                height: "80px",
-                width: "auto",
-                objectFit: "contain",
-                borderRadius: "8px",
-              }}
-            />
-          </div>
-
-          <div className="top-bar-right1">
-            <div className="greeting" style={{ marginRight: "15px", display: "flex", alignItems: "center" }}>
-              <span style={{ color: "#333", fontSize: "16px", fontWeight: "500" }}>Hi, {teacherName}</span>
-            </div>
-          <div className="profile-pic-frame">
-            {profilePic ? (
-              <img
-                src={profilePic}
-                alt="Profile"
-                onError={() => setProfilePic("")} // if 404, show initials
-                style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 10 }}
-              />
-            ) : (
-              <div
-                style={{
-                  width: 80,
-                  height: 80,
-                  backgroundColor: "#aeadae",
-                  borderRadius: 10,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 18,
-                  fontWeight: "bold",
-                  color: "#fff",
-                }}
-              >
-                {getInitials(teacherName)}
-              </div>
-            )}
-          </div>
-        </div>
-
-          {/* <div className="top-bar-right1">
-            <Dropdown show={showDropdown} onToggle={handleDropdownToggle}>
-              <Dropdown.Toggle className="cyan" id="dropdown-basic">
-                <i className="bi bi-gear"></i>
-              </Dropdown.Toggle>
-              <Dropdown.Menu>
-                <Dropdown.Item href="#/profile">Profile</Dropdown.Item>
-                <Dropdown.Item onClick={() => setShowChangePasswordModal(true)}>Change Password</Dropdown.Item>
-                <Dropdown.Item onClick={handleLogout}>Logout</Dropdown.Item>
-              </Dropdown.Menu>
-            </Dropdown>
-          </div> */}
-        </div>
-
+      <div className="ui-scope">
         {/* Active Learners Modal */}
         <Modal show={showActiveLearnersModal} onHide={() => setShowActiveLearnersModal(false)}>
           <Modal.Header closeButton>
@@ -670,190 +629,108 @@ const AdminDashboardContent = () => {
 
         {/* Main cards / chart */}
         {showActiveLearnersPage ? (
-          <div className="active-learners-page">
-            <div className="active-learners-header">
-              <h3>Active Learners</h3>
-              <Button variant="secondary" onClick={handleBackToDashboard} style={{ marginBottom: "20px" }}>
-                Back
-              </Button>
-            </div>
-            {activeLearners.length > 0 ? (
-              <table className="macro-planner-table">
-                <thead>
-                  <tr>
-                    <th>Username</th>
-                    <th>Full Name</th>
-                    <th>Email</th>
-                    <th>Profile Type</th>
-                    <th>Department</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeLearners.map((learner) => (
-                    <tr key={learner.id}>
-                      <td>{learner.username}</td>
-                      <td>{learner.full_name}</td>
-                      <td>{learner.email}</td>
-                      <td>{learner.profile_type}</td>
-                      <td>{learner.department}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p>No active learners found.</p>
-            )}
-          </div>
-        ) : (
-          <div className="cards-container1">
-            <div className="left-column1">
-              <div className="content-card1 overview-card1">
-                <h3>Overview</h3>
-                <div className="overview-row1">
-                  {[
-                    { number: courseCount, text: "Courses", className: "pink", onClick: () => setShowModal(true) },
-                    { number: activeLearnerCount, text: "Active Learners", className: "purple", onClick: handleActiveLearnersClick },
-                  ].map((item, idx) => (
-                    <div
-                      key={idx}
-                      className={`overview-card-item1 ${item.className}`}
-                      onClick={item.onClick}
-                      style={{ cursor: item.onClick ? "pointer" : "default" }}
-                    >
-                      <div className="number1">{item.number}</div>
-                      <div className="text1">{item.text}</div>
-                    </div>
-                  ))}
-                </div>
+          <>
+            <PageHeader
+              title="Active Learners"
+              description={`${learnersCount} active ${learnersCount === 1 ? "learner" : "learners"}`}
+              actions={
+                <UiButton onClick={handleBackToDashboard}>
+                  <ArrowLeft size={15} aria-hidden="true" /> Back
+                </UiButton>
+              }
+            />
+            <Panel>
+              <div className="ui:mb-3">
+                <SearchField
+                  id="active-learners-search"
+                  label="Search learners"
+                  placeholder="Search by name, username or email"
+                  value={learnersSearch}
+                  onChange={(e) => { setLearnersSearch(e.target.value); setLearnersPage(1); }}
+                />
               </div>
-
-              <div className="content-card1 recent-activities-card1">
-                <h3>Recent Activities</h3>
-                {recentActivityError ? (
-                  <div style={{ padding: 20, color: "red" }}>Error: {recentActivityError}</div>
-                ) : (
-                  <div className="recent-activities-content1">
-                    <div className="recent-activities-scroll1">
-                      <h4>Logins</h4>
-                      <ul>
-                        {recentActivityData?.recent_logins?.length ? (
-                          recentActivityData.recent_logins.map((l, i) => (
-                            <li key={i}>{l.login_username} (Date: {l.login_date || "N/A"})</li>
-                          ))
-                        ) : (
-                          <li>No recent logins</li>
-                        )}
-                      </ul>
-
-                      <h4>Assessment Submissions</h4>
-                      <ul>
-                        {recentActivityData?.recent_homework_submissions?.length ? (
-                          recentActivityData.recent_homework_submissions.map((h, i) => (
-                            <li key={i}>
-                              {h.username || "Unknown"}: {h.quiz_name || "N/A"} (Date: {h.submission_date || "N/A"})
-                            </li>
-                          ))
-                        ) : (
-                          <li>No recent submissions</li>
-                        )}
-                      </ul>
-
-                      <h4>Lesson Completions</h4>
-                      <ul>
-                        {recentActivityData?.recent_completions?.length ? (
-                          recentActivityData.recent_completions.map((c, i) => (
-                            <li key={i}>
-                              {c.username || "Unknown"} completed {c.lesson_name || "N/A"} (Date: {c.completed_date || "N/A"})
-                            </li>
-                          ))
-                        ) : (
-                          <li>No recent completions</li>
-                        )}
-                      </ul>
-
-                      <h4>Queries Raised</h4>
-                      <ul>
-                        {recentActivityData?.recent_queries?.length ? (
-                          recentActivityData.recent_queries.map((q, i) => (
-                            <li key={i}>
-                              {q.username || "Unknown"}: {q.question ? q.question.slice(0, 30) + "..." : "N/A"} (Date: {q.created_date || "N/A"})
-                            </li>
-                          ))
-                        ) : (
-                          <li>No recent queries</li>
-                        )}
-                      </ul>
-
-                      <h4>Lesson Plan/PPT Uploads</h4>
-                      <ul>
-                        {recentActivityData?.recent_uploads?.length ? (
-                          recentActivityData.recent_uploads.map((u, i) => (
-                            <li key={i}>{u.lesson_name || "N/A"} (Date: {u.upload_date || "N/A"})</li>
-                          ))
-                        ) : (
-                          <li>No recent uploads</li>
-                        )}
-                      </ul>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* <div className="content-card1 notice-board-card1">
-                <h3>Notice Board</h3>
-                <div className="notice-board-content1">
-                  <div className="notice-board-scroll1">
-                    {notices.length > 0 ? (
-                      <ul>
-                        {notices.map((notice) => (
-                          <li key={notice.id}>
-                            {notice.message} <span className="notice-date">({notice.date})</span>
-                          </li>
+              {learnersError && <div className="ui:mb-3"><InlineError>{learnersError}</InlineError></div>}
+              {activeLearners.length > 0 ? (
+                <div className="ui-scroll ui:overflow-x-auto">
+                  <table className="ui:w-full ui:min-w-[720px] ui:border-collapse ui:text-left ui:text-[13.5px]">
+                    <thead>
+                      <tr className="ui:bg-brand">
+                        {["Username", "Full Name", "Email", "Profile Type", "Department"].map((h) => (
+                          <th key={h} className="ui:px-5 ui:py-2.5 ui:text-[11.5px] ui:font-semibold ui:uppercase ui:tracking-[0.04em] ui:text-on-brand">{h}</th>
                         ))}
-                      </ul>
-                    ) : (
-                      <p>No notices available.</p>
-                    )}
+                      </tr>
+                    </thead>
+                    <tbody className="ui:divide-y ui:divide-line">
+                      {activeLearners.map((learner) => (
+                        <tr key={learner.id} className="ui:transition-colors ui:hover:bg-hover">
+                          <td className="ui:px-5 ui:py-3 ui:font-medium ui:text-fg">{learner.username}</td>
+                          <td className="ui:px-5 ui:py-3 ui:text-fg">{learner.full_name}</td>
+                          <td className="ui:px-5 ui:py-3 ui:text-muted">{learner.email}</td>
+                          <td className="ui:px-5 ui:py-3"><Badge tone="primary">{learner.profile_type}</Badge></td>
+                          <td className="ui:px-5 ui:py-3 ui:text-muted">{learner.department}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <EmptyState icon={Users} title="No active learners found." />
+              )}
+              {learnersCount > 0 && (
+                <NotifyPager
+                  shown={activeLearners.length}
+                  count={learnersCount}
+                  page={learnersPage}
+                  canPrev={learnersPage > 1}
+                  canNext={learnersHasNext}
+                  onPrev={() => setLearnersPage((p) => p - 1)}
+                  onNext={() => setLearnersPage((p) => p + 1)}
+                />
+              )}
+            </Panel>
+          </>
+        ) : (
+          <>
+            <PageHeader
+              title={`Hi, ${teacherName}`}
+            actionsClassName="ui:hidden ui:md:flex"
+              description="Here's an overview of learning activity across the LMS."
+              actions={
+                profilePic ? (
+                  <img
+                    src={profilePic}
+                    alt="Profile"
+                    onError={() => setProfilePic("")} // if 404, show initials
+                    className="ui:size-11 ui:rounded-full ui:object-cover ui:ring-1 ui:ring-line"
+                  />
+                ) : (
+                  <div className="ui:hidden ui:size-11 ui:place-items-center ui:rounded-full ui:bg-primary-soft ui:md:grid ui:text-[14px] ui:font-semibold ui:text-primary-text" aria-hidden="true">
+                    {getInitials(teacherName)}
                   </div>
-                </div>
-              </div> */}
-            </div>
+                )
+              }
+            />
 
-            <div className="right-column1">
-              {/* --- Quick Activities (Redesigned) --- */}
-              <div className="qa-card">
-                <div className="qa-header">
-                  <h3>Quick Activities</h3>
-                </div>
-
-                <div className="qa-grid">
-                  {[
-                    { text: "Add Courses",       icon: "bi-journal-plus",  className: "pink",   link: `${API_BASE}/admin/` },
-                    { text: "Push Notification", icon: "bi-megaphone",     className: "purple", link: "#", onClick: () => alert("Open notification modal") },
-                    { text: "Add Lesson",        icon: "bi-file-earmark-plus", className: "purple", link: `${API_BASE}/admin/` },
-                    { text: "Add User",          icon: "bi-person-plus",   className: "pink",   link: `${API_BASE}/admin/` },
-                    { text: "Add Quiz",          icon: "bi-patch-question",className: "cyan",   link: `${API_BASE}/admin/` },
-                  ].map((item, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      className={`qa-btn ${item.className}`}
-                      onClick={() => (item.onClick ? item.onClick() : (window.location.href = item.link))}
-                      aria-label={item.text}
-                      title={item.text}
-                    >
-                      <i className={`bi ${item.icon}`} />
-                      <span>{item.text}</span>
-                    </button>
-                  ))}
-                </div>
+            {error && (
+              <div role="alert" className="ui:mb-5 ui:rounded-panel ui:border ui:border-danger/30 ui:bg-danger-soft ui:px-4 ui:py-3 ui:text-[13.5px] ui:text-danger-text">
+                Error: {error}
               </div>
+            )}
 
-              <div className="content-card1 lms-engagement-card1">
-                <div className="lms-engagement-header1">
-                  <h3>LMS Engagement</h3>
-                  <Dropdown>
-                    <Dropdown.Toggle className="cyan" id="dropdown-basic">
+            {/* KPIs */}
+            <KpiStrip className="ui:mb-5 ui:md:grid-cols-3">
+              <KpiCell icon={Users} label="Active Learners" value={activeLearnerCount} onClick={handleActiveLearnersClick} actionLabel="View" />
+              <KpiCell icon={Library} label="Courses" value={courseCount} onClick={() => setShowModal(true)} actionLabel="View" />
+              <KpiCell icon={GraduationCap} label="Total Trainees" value={traineeCount} />
+            </KpiStrip>
+
+            <div className="ui:grid ui:grid-cols-1 ui:items-start ui:gap-5 ui:xl:grid-cols-[minmax(0,1fr)_340px]">
+              <Panel
+                title="LMS Engagement"
+                description="Logins by day"
+                actions={
+                  <Dropdown align="end">
+                    <Dropdown.Toggle variant="light" size="sm" id="dropdown-basic" className="ui:min-w-[110px]">
                       {selectedMonth || "Select month"}
                     </Dropdown.Toggle>
                     <Dropdown.Menu>
@@ -868,21 +745,113 @@ const AdminDashboardContent = () => {
                       )}
                     </Dropdown.Menu>
                   </Dropdown>
-                </div>
+                }
+              >
                 {lmsError ? (
-                  <div style={{ padding: 20, color: "red" }}>Error: {lmsError}</div>
+                  <InlineError>Error: {lmsError}</InlineError>
                 ) : lmsEngagementData.length === 0 ? (
-                  <div style={{ padding: 20 }}>No engagement data available for {selectedMonth || "this period"}.</div>
+                  <EmptyState icon={Activity} title={`No engagement data available for ${selectedMonth || "this period"}.`} />
                 ) : (
-                  <div className="chart-container1">
-                    <div className="chart-inner1">
-                      <Line data={lineChartData} options={lineChartOptions} />
-                    </div>
+                  <div className="ui:h-[320px] ui:p-5">
+                    <Line data={lineChartData} options={lineChartOptions} />
                   </div>
                 )}
-              </div>
+              </Panel>
+
+              {/* --- Quick Activities --- */}
+              <Panel title="Quick Activities">
+                <div className="ui:grid ui:grid-cols-2 ui:gap-2 ui:p-4 ui:sm:grid-cols-3 ui:xl:grid-cols-1">
+                  {quickActivities.map((item, i) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        className="ui:group ui:flex ui:items-center ui:gap-3 ui:rounded-control ui:border ui:border-line ui:px-3 ui:py-2.5 ui:text-left ui:text-[13.5px] ui:font-medium ui:text-fg ui:transition-colors ui:hover:border-line-strong ui:hover:bg-hover"
+                        onClick={() => (item.onClick ? item.onClick() : (window.location.href = item.link))}
+                        aria-label={item.text}
+                        title={item.text}
+                      >
+                        <span className="ui:grid ui:size-8 ui:shrink-0 ui:place-items-center ui:rounded-control ui:bg-primary-soft ui:text-primary-text">
+                          <Icon size={16} aria-hidden="true" />
+                        </span>
+                        <span className="ui:min-w-0 ui:flex-1 ui:truncate">{item.text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Panel>
             </div>
-          </div>
+
+            <Panel title="Recent Activities" className="ui:mt-5">
+              {recentActivityError ? (
+                <InlineError>Error: {recentActivityError}</InlineError>
+              ) : (
+                <div className="ui:grid ui:grid-cols-1 ui:gap-4 ui:p-5 ui:md:grid-cols-2 ui:2xl:grid-cols-3">
+                  <ActivitySection
+                    icon={LogIn}
+                    title="Logins"
+                    items={recentActivityData?.recent_logins}
+                    empty="No recent logins"
+                    render={(l) => (
+                      <>
+                        <span className="ui:font-medium">{l.login_username}</span>
+                        <span className="ui:block ui:text-[12px] ui:text-muted">Date: {l.login_date || "N/A"}</span>
+                      </>
+                    )}
+                  />
+                  <ActivitySection
+                    icon={ClipboardCheck}
+                    title="Assessment Submissions"
+                    items={recentActivityData?.recent_homework_submissions}
+                    empty="No recent submissions"
+                    render={(h) => (
+                      <>
+                        <span className="ui:font-medium">{h.username || "Unknown"}</span>: {h.quiz_name || "N/A"}
+                        <span className="ui:block ui:text-[12px] ui:text-muted">Date: {h.submission_date || "N/A"}</span>
+                      </>
+                    )}
+                  />
+                  <ActivitySection
+                    icon={CheckCircle2}
+                    title="Lesson Completions"
+                    items={recentActivityData?.recent_completions}
+                    empty="No recent completions"
+                    render={(c) => (
+                      <>
+                        <span className="ui:font-medium">{c.username || "Unknown"}</span> completed {c.lesson_name || "N/A"}
+                        <span className="ui:block ui:text-[12px] ui:text-muted">Date: {c.completed_date || "N/A"}</span>
+                      </>
+                    )}
+                  />
+                  <ActivitySection
+                    icon={MessageCircleQuestion}
+                    title="Queries Raised"
+                    items={recentActivityData?.recent_queries}
+                    empty="No recent queries"
+                    render={(q) => (
+                      <>
+                        <span className="ui:font-medium">{q.username || "Unknown"}</span>: {q.question ? q.question.slice(0, 30) + "..." : "N/A"}
+                        <span className="ui:block ui:text-[12px] ui:text-muted">Date: {q.created_date || "N/A"}</span>
+                      </>
+                    )}
+                  />
+                  <ActivitySection
+                    icon={Upload}
+                    title="Lesson Plan/PPT Uploads"
+                    items={recentActivityData?.recent_uploads}
+                    empty="No recent uploads"
+                    render={(u) => (
+                      <>
+                        {u.lesson_name || "N/A"}
+                        <span className="ui:block ui:text-[12px] ui:text-muted">Date: {u.upload_date || "N/A"}</span>
+                      </>
+                    )}
+                  />
+                </div>
+              )}
+            </Panel>
+          </>
         )}
       </div>
     </ErrorBoundary>

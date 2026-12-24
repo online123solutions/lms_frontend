@@ -1,32 +1,23 @@
 // src/components/Trainee/DashboardCard.jsx
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import {
   fetchTraineeDashboard,
-  fetchTraineeNotifications,
-  markNotificationRead,
   mediaUrl,
   getTraineeProgress,
   fetchBanners,        // <-- added
 } from "../../api/traineeAPIservice";
-import "../../UIcomponents/dashboard/profilecard.css";
+import "../../UIcomponents/dashboard/profilecard.css"; // legacy global styles other screens rely on
 import PerformanceChart from "./PerformanceChart";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "../../index.css";
 import UpdatesCard from "../../pages/TraineeDashboard/UpdatesCard";
-import traineeLogo from "../../assets/sol_log1.png";
+import {
+  BookOpen, Layers, CheckCircle2, ChevronLeft, ChevronRight, Target, Clock,
+} from "lucide-react";
+import { Panel, Badge, IconButton, ProgressBar, EmptyState, Skeleton, InlineError, Stat } from "../../components/ui";
 
 /* ---------------- small helpers ---------------- */
-const formatDate = (iso) => {
-  if (!iso) return "";
-  try {
-    const d = new Date(iso);
-    return d.toLocaleString();
-  } catch {
-    return iso;
-  }
-};
-
 const formatDuration = (seconds) => {
   if (typeof seconds !== "number" || seconds <= 0) return "ended";
   const h = Math.floor(seconds / 3600);
@@ -101,44 +92,50 @@ const BannerSlider = ({ data, banners = [] }) => {
   const go = (next) => setI((p) => (p + (next ? 1 : -1) + slides.length) % slides.length);
 
   return (
-    <div className="slider-card">
-      <div className="slider-head">
-        <h2 className="slider-title">{slides[i]?.title || ""}</h2>
-        <div className="slider-nav">
-          <button className="slider-btn" onClick={() => go(false)} aria-label="Previous">
-            ‹
-          </button>
-          <button className="slider-btn" onClick={() => go(true)} aria-label="Next">
-            ›
-          </button>
+    <Panel
+      title="Announcements"
+      actions={
+        <div className="ui:flex ui:items-center ui:gap-1.5">
+          <span className="ui-num ui:mr-1 ui:text-[12px] ui:text-on-brand/80">
+            {i + 1} / {slides.length}
+          </span>
+          <IconButton label="Previous" onClick={() => go(false)}>
+            <ChevronLeft size={16} aria-hidden="true" />
+          </IconButton>
+          <IconButton label="Next" onClick={() => go(true)}>
+            <ChevronRight size={16} aria-hidden="true" />
+          </IconButton>
+        </div>
+      }
+    >
+      <div className="ui:flex ui:flex-col ui:gap-4 ui:p-5">
+        <div className="ui:relative ui:aspect-[16/9] ui:max-h-[460px] ui:w-full ui:overflow-hidden ui:rounded-control ui:bg-subtle">
+          {slides.map((s, idx) => (
+            <div
+              key={idx}
+              className={`ui:absolute ui:inset-0 ui:bg-contain ui:bg-center ui:bg-no-repeat ui:transition-opacity ui:duration-500 ${idx === i ? "ui:opacity-100" : "ui:opacity-0"}`}
+              style={{ backgroundImage: s.image ? `url(${s.image})` : "none" }}
+              aria-label={s.title}
+              role="img"
+            />
+          ))}
+        </div>
+        <div className="ui:flex ui:min-w-0 ui:flex-col ui:gap-2">
+          <h3 className="ui:text-[17px] ui:font-semibold ui:leading-snug ui:text-fg">{slides[i]?.title || ""}</h3>
+          {slides[i]?.content ? <p className="ui:text-[14px] ui:leading-relaxed ui:text-muted">{slides[i].content}</p> : null}
+          <div className="ui:mt-2 ui:flex ui:items-center ui:gap-1.5">
+            {slides.map((_, idx) => (
+              <button
+                key={idx}
+                className={`ui:h-1.5 ui:rounded-full ui:transition-all ui:duration-300 ${idx === i ? "ui:w-5 ui:bg-primary" : "ui:w-1.5 ui:bg-line-strong ui:hover:bg-muted"}`}
+                onClick={() => setI(idx)}
+                aria-label={`Go to slide ${idx + 1}`}
+              />
+            ))}
+          </div>
         </div>
       </div>
-
-      <div className="slider-viewport">
-        {slides.map((s, idx) => (
-          <div
-            key={idx}
-            className={`slide ${idx === i ? "active" : ""}`}
-            style={{ backgroundImage: s.image ? `url(${s.image})` : "none" }}
-            aria-label={s.title}
-            role="img"
-          />
-        ))}
-      </div>
-
-      {slides[i]?.content ? <p className="slider-desc">{slides[i].content}</p> : null}
-
-      <div className="slider-dots">
-        {slides.map((_, idx) => (
-          <button
-            key={idx}
-            className={`dot ${idx === i ? "on" : ""}`}
-            onClick={() => setI(idx)}
-            aria-label={`Go to slide ${idx + 1}`}
-          />
-        ))}
-      </div>
-    </div>
+    </Panel>
   );
 };
 
@@ -163,253 +160,41 @@ BannerSlider.propTypes = {
   ),
 };
 
-/* ---------------- ProfileCard ----------------- */
-const ProfileCard = ({ username }) => {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [imageError, setImageError] = useState(false);
-
-  const isAuthenticated = localStorage.getItem("isAuthenticated");
-
-  useEffect(() => {
-    const loadDashboardData = async () => {
-      if (isAuthenticated !== "true") {
-        setError("User not authenticated.");
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const response = await fetchTraineeDashboard(username);
-        if (response.success) {
-          setData(response.data);
-        } else {
-          setError("Failed to fetch dashboard data.");
-        }
-      } catch {
-        setError("An error occurred while fetching dashboard data.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (username) loadDashboardData();
-  }, [username, isAuthenticated]);
-
-  if (loading) return <p>Loading...</p>;
-  if (error) return <div>{error}</div>;
-
-  const profilePicRaw =
-    data?.profile?.profile_picture ||
-    data?.profile_picture ||
-    data?.profile?.profile_pic ||
-    data?.profile?.user?.profile_picture ||
-    "";
-
-  const profilePic = mediaUrl(profilePicRaw);
-
-  const courseCount = data?.subjects_count || 0;
-  const certCount = data?.certifications?.length || 0;
-  const userName = data?.profile?.name || "Trainee";
-  const firstLetter = userName.charAt(0).toUpperCase();
-
+/* ---------------- Active Quizzes ----------------- */
+const ActiveQuizzesCard = ({ activeQuizzes }) => {
+  const list = Array.isArray(activeQuizzes) ? activeQuizzes : [];
   return (
-    <div className="profile-card centered-profile">
-      {profilePic && !imageError ? (
-        <img 
-          src={profilePic} 
-          alt="Profile" 
-          className="profile-pic centered" 
-          onError={() => setImageError(true)}
-        />
-      ) : (
-        <div 
-          className="profile-pic centered"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: "#6366f1",
-            color: "#fff",
-            fontSize: "2.5rem",
-            fontWeight: "bold",
-          }}
-        >
-          {firstLetter}
-        </div>
-      )}
-      <h4>{userName}</h4>
-      <p className="location"><b>Department</b> - {data?.profile?.department || "-"}</p>
-      <p className="location"><b>Designation</b> - {data?.profile?.designation || "-"}</p>
-
-      <div className="stats">
-        <div className="stat-row">
-          <p className="stat-count">{courseCount}</p>
-          <p className="stat-label">Course</p>
-        </div>
-        <div className="stat-row">
-          <p className="stat-count">{certCount}</p>
-          <p className="stat-label">Certification</p>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-ProfileCard.propTypes = {
-  username: PropTypes.string.isRequired,
-};
-
-/* ---------------- ActionCards ----------------- */
-const ActionCards = ({ activeQuizzes }) => {
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loadingNotif, setLoadingNotif] = useState(true);
-
-  const loadNotifications = useCallback(async () => {
-    setLoadingNotif(true);
-    try {
-      const res = await fetchTraineeNotifications({ unread: false });
-      if (res.success && Array.isArray(res.data)) {
-        const items = [...res.data].sort(
-          (a, b) =>
-            new Date(b.delivered_at || b.notification?.created_at || 0) -
-            new Date(a.delivered_at || a.notification?.created_at || 0)
-        );
-        setNotifications(items);
-        setUnreadCount(items.filter((r) => !r.is_read).length);
-      } else {
-        setNotifications([]);
-        setUnreadCount(0);
-      }
-    } catch (e) {
-      console.error("Error fetching notifications:", e);
-      setNotifications([]);
-      setUnreadCount(0);
-    } finally {
-      setLoadingNotif(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadNotifications();
-  }, [loadNotifications]);
-
-  const handleMarkRead = async (notificationId) => {
-    try {
-      const res = await markNotificationRead(notificationId);
-      if (res.success) {
-        setNotifications((prev) =>
-          prev.map((r) =>
-            r.notification?.id === notificationId
-              ? { ...r, is_read: true, read_at: new Date().toISOString() }
-              : r
-          )
-        );
-        setUnreadCount((c) => Math.max(0, c - 1));
-      }
-    } catch (e) {
-      console.error("Failed to mark as read:", e);
-    }
-  };
-
-  return (
-    <div className="action-cards">
-      {/* Notifications card */}
-      <div className="action-card set-target1" style={{ width: "100%" }}>
-        <div className="icon-heading">
-          <i className="bi bi-bell-fill icon"></i>
-          <h4 className="icon-heading-title">
-            Notifications {loadingNotif ? "" : `- ${notifications.length}`}
-          </h4>
-          {unreadCount > 0 && (
-            <span className="unread-badge" aria-hidden="true">
-              {unreadCount} unread
-            </span>
-          )}
-        </div>
-
-        <div className="header-con1">
-          <ul className="notif-list">
-            {loadingNotif ? (
-              <li className="notif-empty">Loading notifications…</li>
-            ) : notifications.length > 0 ? (
-              notifications.slice(0, 6).map((rec) => {
-                const n = rec.notification || {};
-                return (
-                  <li key={rec.id} className={`notif-item ${rec.is_read ? "read" : "unread"}`}>
-                    <div className="notif-head">
-                      {!rec.is_read && <span className="notif-dot" title="Unread" />}
-                      <strong className="notif-title">{n.subject || "Notification"}</strong>
-                      {/* <span className="notif-meta">{formatDate(n.created_at || rec.delivered_at)}</span> */}
-                    </div>
-
-                    <div className="notif-body">
-                      <div className="notif-message">
-                        {n.message || "-"}
-                        {n.link && (
-                          <>
-                            {" "}—{" "}
-                            <a href={n.link} target="_blank" rel="noreferrer" className="notif-link">
-                              Open
-                            </a>
-                          </>
-                        )}
-                      </div>
-
-                      <div className="notif-footer">
-                        <span className="notif-from">From: {n.sent_by ?? "—"}</span>
-                        {!rec.is_read && (
-                          <button
-                            className="btn-mark-read"
-                            onClick={() => handleMarkRead(n.id)}
-                            aria-label="Mark notification as read"
-                          >
-                            Mark as read
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })
-            ) : (
-              <li className="notif-empty">No notifications</li>
-            )}
-          </ul>
-        </div>
-      </div>
-
-      {/* Active Quizzes card */}
-      <div className="action-card set-target" style={{ width: "100%" }}>
-        <div className="icon-heading">
-          <i className="bi bi-bullseye icon"></i>
-          <h4>Active Quizzes</h4>
-        </div>
-        <div className="header-con">
-          <ul>
-            {Array.isArray(activeQuizzes) && activeQuizzes.length > 0 ? (
-              activeQuizzes.map((q) => (
-                <li key={q.quiz_id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <strong>{q.quiz_name}</strong>
-                  <span style={{ fontSize: 12, color: "#6b7280" }}>({q.quiz_type})</span>
-                  <span style={{ marginLeft: "auto", fontSize: 12 }}>
-                    {q.has_attempted ? "Attempted" : "Not attempted"} • ends in {formatDuration(q.ends_in_seconds)}
+    <Panel title="Active Quizzes" actions={list.length ? <Badge>{list.length}</Badge> : null}>
+      {list.length > 0 ? (
+        <ul className="ui:divide-y ui:divide-line">
+          {list.map((q) => (
+            <li key={q.quiz_id} className="ui:flex ui:items-start ui:gap-3 ui:px-5 ui:py-3.5">
+              <span className="ui:mt-0.5 ui:grid ui:size-8 ui:shrink-0 ui:place-items-center ui:rounded-control ui:bg-primary-soft ui:text-primary-text">
+                <Target size={15} aria-hidden="true" />
+              </span>
+              <div className="ui:min-w-0 ui:flex-1">
+                <div className="ui:flex ui:items-baseline ui:gap-2">
+                  <strong className="ui:truncate ui:text-[13.5px] ui:font-semibold ui:text-fg">{q.quiz_name}</strong>
+                  <span className="ui:shrink-0 ui:text-[12px] ui:text-muted">({q.quiz_type})</span>
+                </div>
+                <div className="ui:mt-1 ui:flex ui:flex-wrap ui:items-center ui:gap-2 ui:text-[12px] ui:text-muted">
+                  <Badge tone={q.has_attempted ? "success" : "warning"}>{q.has_attempted ? "Attempted" : "Not attempted"}</Badge>
+                  <span className="ui:inline-flex ui:items-center ui:gap-1">
+                    <Clock size={12} aria-hidden="true" /> ends in {formatDuration(q.ends_in_seconds)}
                   </span>
-                </li>
-              ))
-            ) : (
-              <li>No active quizzes available.</li>
-            )}
-          </ul>
-        </div>
-      </div>
-    </div>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState icon={Target} title="No active quizzes available." />
+      )}
+    </Panel>
   );
 };
 
-ActionCards.propTypes = {
+ActiveQuizzesCard.propTypes = {
   activeQuizzes: PropTypes.arrayOf(
     PropTypes.shape({
       quiz_id: PropTypes.number.isRequired,
@@ -421,45 +206,6 @@ ActionCards.propTypes = {
       ends_in_seconds: PropTypes.number,
     })
   ),
-};
-
-/* ---------------- LeftContainer ----------------- */
-const LeftContainer = ({ data, banners }) => {
-  return (
-    <div className="left-container">
-      <h1 className="left-header">
-        <div className="left-greeting">
-          <span className="greeting-name">
-            <b>Hello,</b> {data?.profile?.name || "Trainee"}
-          </span>
-          {/* <div className="sub-greet">Nice to have you back, what an exciting day!</div> */}
-        </div>
-
-        <div className="header-logo" aria-hidden={!traineeLogo}>
-          <img src={traineeLogo} alt="Trainee Logo" />
-        </div>
-      </h1>
-
-      {/* <h6>Nice to have you back, what an exciting day!</h6> */}
-      <h6>Nice to have you back, what an exciting day!</h6>
-      <BannerSlider data={data} banners={banners} />
-      <h2>Your Performance</h2>
-      <PerformanceChart />
-    </div>
-  );
-};
-
-LeftContainer.propTypes = {
-  data: PropTypes.shape({
-    profile: PropTypes.shape({
-      name: PropTypes.string,
-      profile_pic: PropTypes.string,
-      grade: PropTypes.string,
-    }),
-    courses: PropTypes.arrayOf(PropTypes.object),
-    certifications: PropTypes.arrayOf(PropTypes.object),
-  }),
-  banners: PropTypes.array, // from API
 };
 
 /* --- My Progress (summary only) --- */
@@ -482,62 +228,37 @@ const ProgressMiniCard = () => {
     })();
   }, []);
 
-  if (loading) return <section className="card mp-card"><div className="text-center py-2">Loading…</div></section>;
-  if (err) return <section className="card mp-card"><div className="text-danger text-center py-2">{err}</div></section>;
+  if (loading)
+    return (
+      <Panel title="My Progress" bodyClassName="ui:flex ui:flex-col ui:gap-4 ui:p-5">
+        <Skeleton className="ui:h-8 ui:w-40" />
+        <Skeleton className="ui:h-2 ui:w-full" />
+        <Skeleton className="ui:h-12 ui:w-full" />
+      </Panel>
+    );
+  if (err) return <Panel title="My Progress"><InlineError>{err}</InlineError></Panel>;
   if (!data) return null;
 
   const t = data.totals || { subjects_total:0, lessons_total:0, lessons_completed:0, progress_pct:0 };
 
   return (
-    <section className="card mp-card">
-      <div className="mp-header">
-        <div className="mp-title">
-          <i className="bi bi-bar-chart-line"></i>
-          <span>My Progress</span>
-        </div>
-      </div>
-
-      {/* 3 chips in a single row */}
-      <div className="mp-kpis">
-        <div className="mp-chip">
-          <span className="mp-chip-icon bg-blue"><i className="bi bi-journal"></i></span>
-          <div>
-            <div className="mp-chip-label">Subjects</div>
-            <div className="mp-chip-value">{t.subjects_total}</div>
-          </div>
-        </div>
-        <div className="mp-chip">
-          <span className="mp-chip-icon bg-amber"><i className="bi bi-puzzle"></i></span>
-          <div>
-            <div className="mp-chip-label">Lessons</div>
-            <div className="mp-chip-value">{t.lessons_total}</div>
-          </div>
-        </div>
-        <div className="mp-chip">
-          <span className="mp-chip-icon bg-green"><i className="bi bi-check2-circle"></i></span>
-          <div>
-            <div className="mp-chip-label">Completed</div>
-            <div className="mp-chip-value">{t.lessons_completed}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Overall meter only */}
-      <div className="mp-progress">
-        <div
-          className="mp-donut"
-          style={{ "--p": t.progress_pct }}
-          data-label={`${t.progress_pct}%`}
-        />
+    <Panel title="My Progress" bodyClassName="ui:p-5">
+      <div className="ui:flex ui:flex-wrap ui:items-end ui:justify-between ui:gap-x-6 ui:gap-y-1">
         <div>
-          <div style={{ fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>Overall Progress</div>
-          <div style={{ fontSize: 13, color: "#6b7280" }}>
-            Keep going! <b>{t.lessons_completed}</b> of <b>{t.lessons_total}</b> lessons done.
-          </div>
+          <div className="ui:text-[12.5px] ui:font-medium ui:text-muted">Overall Progress</div>
+          <div className="ui-num ui:text-[32px] ui:font-semibold ui:leading-tight ui:tracking-[-0.02em] ui:text-fg">{t.progress_pct}%</div>
         </div>
+        <p className="ui:pb-1.5 ui:text-[13px] ui:text-muted">
+          Keep going! <b className="ui:text-fg">{t.lessons_completed}</b> of <b className="ui:text-fg">{t.lessons_total}</b> lessons done.
+        </p>
       </div>
-
-    </section>
+      <ProgressBar value={Number(t.progress_pct) || 0} label="Overall progress" className="ui:mt-3" />
+      <div className="ui:mt-5 ui:grid ui:grid-cols-3 ui:gap-4 ui:border-t ui:border-line ui:pt-5">
+        <Stat icon={BookOpen} tone="primary" label="Subjects" value={t.subjects_total} />
+        <Stat icon={Layers} tone="warning" label="Lessons" value={t.lessons_total} />
+        <Stat icon={CheckCircle2} tone="success" label="Completed" value={t.lessons_completed} />
+      </div>
+    </Panel>
   );
 };
 
@@ -574,15 +295,27 @@ const DashboardCard = () => {
   const activeQuizzes = data?.active_quizzes || [];
 
   return (
-    <div className="dashboard-container">
-      <LeftContainer data={data} banners={banners} />
-      <div className="right-container">
-        <div className="top-section">
-          <ProfileCard username={username} />
-          <ActionCards activeQuizzes={activeQuizzes} />
+    <div className="ui-scope ui:w-full ui:min-w-0">
+      <div className="ui:mb-6">
+        <h1 className="ui:text-[22px] ui:font-semibold ui:leading-tight ui:tracking-[-0.015em] ui:text-fg ui:md:text-[24px]">
+          Hello, {data?.profile?.name || "Trainee"}
+        </h1>
+        <p className="ui:mt-1 ui:text-[14px] ui:text-muted">Nice to have you back, what an exciting day!</p>
+      </div>
+
+      <div className="ui:grid ui:grid-cols-1 ui:items-start ui:gap-5 ui:xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="ui:flex ui:min-w-0 ui:flex-col ui:gap-5">
+          <ProgressMiniCard />
+          <Panel title="Your Performance">
+            <PerformanceChart />
+          </Panel>
+          {/* Announcements card hidden on request; restore by uncommenting:
+          <BannerSlider data={data} banners={banners} /> */}
         </div>
-        <UpdatesCard data={data} />
-        <ProgressMiniCard />
+        <div className="ui:flex ui:min-w-0 ui:flex-col ui:gap-5">
+          <ActiveQuizzesCard activeQuizzes={activeQuizzes} />
+          <UpdatesCard data={data} />
+        </div>
       </div>
     </div>
   );
