@@ -76,6 +76,7 @@ export const REDESIGNED_KEYS = [
   "trainer:macroPlanner",
   "trainer:microPlanner",
   "trainer:trainees",
+  "admin:trainees",
   "admin:userImport",
   "admin:trainerBranches",
   "trainee:quizzes",

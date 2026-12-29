@@ -3,6 +3,7 @@ import { fetchLessons, fetchCourses, fetchAdminDashboard } from "../../api/admin
 import "../../utils/css/Trainer CSS/Curriculum.css";
 import { Panel, PageHeader, Select, Skeleton, InlineError } from "../../components/ui";
 import { LessonMaterials, LessonViewer } from "../../components/course/CurriculumParts";
+import TraineeCurriculum from "./TraineeCurriculum";
 
 const IS_DEV = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 const DEV_API = `${window.location.protocol}//${window.location.hostname}:8000`;
@@ -34,7 +35,8 @@ const makeYouTubeEmbed = (u) => {
   return null;
 };
 
-const Courses = () => {
+// eslint-disable-next-line react/prop-types
+const Courses = ({ embedded = false }) => {
   const [departments, setDepartments] = useState([]);
   const [selectedDepartment, setSelectedDepartment] = useState("");
   const [subjects, setSubjects] = useState([]);
@@ -206,7 +208,7 @@ const Courses = () => {
   if (loading) {
     return (
       <div className="ui-scope">
-        <PageHeader title="Curriculum" />
+        {!embedded && <PageHeader title="Curriculum" />}
         <div className="ui:grid ui:gap-5 ui:xl:grid-cols-[340px_minmax(0,1fr)]">
           <Panel bodyClassName="ui:flex ui:flex-col ui:gap-3 ui:p-5" aria-label="Loading...">
             <Skeleton className="ui:h-4 ui:w-24" />
@@ -222,7 +224,7 @@ const Courses = () => {
 
   return (
     <div className="ui-scope">
-      <PageHeader title="Curriculum" description="Browse lesson plans, slides and tutorial videos by department and subject." />
+      {!embedded && <PageHeader title="Curriculum" description="Browse lesson plans, slides and tutorial videos by department and subject." />}
 
       <div className="ui:grid ui:grid-cols-1 ui:items-start ui:gap-5 ui:xl:grid-cols-[340px_minmax(0,1fr)]">
         <Panel title="Select a lesson" bodyClassName="ui:flex ui:flex-col ui:gap-4 ui:p-5" className="ui:xl:sticky ui:xl:top-20">
@@ -298,4 +300,32 @@ const Courses = () => {
   );
 };
 
-export default Courses;
+const TABS = [
+  { value: "trainer", label: "Trainer curriculum" },
+  { value: "trainee", label: "Trainee curriculum" },
+];
+const tabClass = (active) =>
+  `ui:h-8 ui:rounded-[7px] ui:px-3.5 ui:text-[13px] ui:font-medium ui:transition-colors ${
+    active ? "ui:bg-surface ui:text-fg ui:shadow-card" : "ui:text-muted ui:hover:text-fg"
+  }`;
+
+// Trainer curriculum (courses / course lessons) and trainee curriculum (subjects / lessons)
+const Curriculum = () => {
+  const [tab, setTab] = useState(() => localStorage.getItem("adminCurriculumTab") || "trainer");
+  const choose = (t) => { setTab(t); localStorage.setItem("adminCurriculumTab", t); };
+  return (
+    <div className="ui-scope">
+      <PageHeader title="Curriculum" description="Browse lesson plans, slides and videos by department: the trainer curriculum, or the subjects and lessons trainees see." />
+      <div className="ui:mb-4 ui:inline-flex ui:gap-1 ui:rounded-control ui:border ui:border-line ui:bg-subtle ui:p-1" role="tablist" aria-label="Curriculum type">
+        {TABS.map((t) => (
+          <button key={t.value} type="button" role="tab" aria-selected={tab === t.value} className={tabClass(tab === t.value)} onClick={() => choose(t.value)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === "trainee" ? <TraineeCurriculum /> : <Courses embedded />}
+    </div>
+  );
+};
+
+export default Curriculum;

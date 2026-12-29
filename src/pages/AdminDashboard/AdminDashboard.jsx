@@ -20,6 +20,7 @@ import AdminFeedbackPage from './AdminFeedbackPage';
 import CourseProgress from './CourseProgress';
 import AdminUserImportCard from './AdminUserImportCard';
 import TrainerBranchAssignment from './TrainerBranchAssignment';
+import TraineeManager from './TraineeManager';
 // import AdminConcernBoard from './AdminConcernBoard';
 
 const MENU = [
@@ -34,6 +35,7 @@ const MENU = [
   { label: 'SOP', key: 'sops', icon: 'bi-file-earmark-text' },
   { label: 'Feedback', key: 'feedback', icon: 'bi-chat-dots' },
   { label: 'Course Progress', key: 'courseProgress', icon: 'bi-bar-chart' },
+  { label: 'Trainees', key: 'trainees', icon: 'bi-people' },
   { label: 'User Import', key: 'userImport', icon: 'bi-upload', component: AdminUserImportCard },
   { label: 'Trainer Branches', key: 'trainerBranches', icon: 'bi-diagram-3' },
   // { label: 'Concerns', key: 'concerns', icon: 'bi-exclamation-circle', component: AdminConcernBoard },
@@ -268,6 +270,8 @@ const AdminDashboard = () => {
         return <AdminFeedbackPage />;
       case 'courseProgress':
         return <CourseProgress />;
+      case 'trainees':
+        return <TraineeManager />;
       case 'userImport':
         return <AdminUserImportCard />;
       case 'trainerBranches':

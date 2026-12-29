@@ -523,3 +523,41 @@ export const assignTrainerBranches = async (trainerId, departments) => {
     return { success: false, error: e?.response?.data || e.message };
   }
 };
+// Trainee management: list with filters (search, department, trainer, status, page) and edit one trainee
+export const fetchAdminTrainees = async (params = {}) => {
+  try {
+    const res = await apiClient.get('/trainees/', { params });
+    return ok(res.data);
+  } catch (e) {
+    return fail(e?.response?.data?.error || e.message);
+  }
+};
+
+export const updateAdminTrainee = async (id, data) => {
+  try {
+    const res = await apiClient.patch(`/trainees/${id}/`, data);
+    return ok(res.data);
+  } catch (e) {
+    // field errors come back as { field: ["message"] }
+    return { success: false, error: e?.response?.data || e.message };
+  }
+};
+
+// Trainee curriculum (Subject / Lesson), optionally for one department
+export const fetchAdminSubjects = async (department) => {
+  try {
+    const res = await apiClient.get('/subjects/', { params: { department: department || undefined } });
+    return ok(res.data);
+  } catch (e) {
+    return fail(e, "Failed to load subjects.");
+  }
+};
+
+export const fetchAdminSubjectLessons = async (subjectId, department) => {
+  try {
+    const res = await apiClient.get(`/subjects/${subjectId}/lessons/`, { params: { department: department || undefined } });
+    return ok(res.data);
+  } catch (e) {
+    return fail(e, "Failed to load lessons.");
+  }
+};
