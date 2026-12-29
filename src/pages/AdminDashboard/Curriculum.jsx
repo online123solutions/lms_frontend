@@ -79,7 +79,8 @@ const Courses = () => {
           const uniqueSubjects = courses.map((course) => ({
             id: course.course_id,
             name: course.course_name,
-            department: Array.isArray(course.department) ? course.department[0] : course.department,
+            // A subject can belong to several departments; keep them all
+            departments: (Array.isArray(course.department) ? course.department : [course.department]).filter(Boolean),
           }));
           console.log("Processed subjects with departments:", uniqueSubjects);
           setSubjects(uniqueSubjects);
@@ -119,16 +120,16 @@ const Courses = () => {
     
     if (selectedDepartment) {
       // Show department names from subjects for comparison
-      const subjectDepartments = subjects.map(s => s.department);
+      const subjectDepartments = subjects.map(s => s.departments);
       console.log("Department names in subjects:", subjectDepartments);
       
       const filtered = subjects.filter(
-        (subject) => subject.department === selectedDepartment
+        (subject) => subject.departments.includes(selectedDepartment)
       );
       console.log("Filtered subjects for department:", filtered);
       console.log("Filter comparison results:");
       subjects.forEach(subject => {
-        console.log(`Subject: ${subject.name}, Dept: "${subject.department}" == "${selectedDepartment}" = ${subject.department === selectedDepartment}`);
+        console.log(`Subject: ${subject.name}, Depts: "${subject.departments}" includes "${selectedDepartment}" = ${subject.departments.includes(selectedDepartment)}`);
       });
       setFilteredSubjects(filtered);
       setSelectedSubject("");
