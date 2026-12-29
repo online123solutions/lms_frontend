@@ -2,6 +2,7 @@
   "name": "solution-lms-frontend",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
     "@fortawesome/free-solid-svg-icons": "^7.0.0",
